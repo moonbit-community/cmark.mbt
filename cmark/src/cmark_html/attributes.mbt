@@ -43,7 +43,7 @@ fn write_node_attributes(
     guard !names.contains(canonical) else {
       raise @cmark_renderer.RenderError("duplicate HTML attribute: \{name}")
     }
-    names.add(canonical)
+    names.insert(canonical)
     c.b.write_char(' ')
     c.b.write_string(name)
     c.b.write_string("=\"")

@@ -215,7 +215,7 @@ pub fn CodeBlock::make_fence(self : CodeBlock) -> (Char, Count) {
       k += 1
     }
     if k != 0 {
-      counts.add(k)
+      counts.insert(k)
     }
   }
   (ch, InlineCodeSpan::min_backticks(min=3, counts))

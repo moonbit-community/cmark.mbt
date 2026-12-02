@@ -377,7 +377,7 @@ pub fn InlineCodeSpan::from_string(
       continue btc + 1, start, k + 1
     }
     if btc > 0 {
-      bt_counts.add(btc)
+      bt_counts.insert(btc)
     }
     guard sk is ('\n' | '\r') else { continue 0, start, k + 1 }
     BlockLine::flush_tight(meta~, s, start, k - 1, acc)
