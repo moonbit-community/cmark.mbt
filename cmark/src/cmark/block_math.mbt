@@ -61,18 +61,34 @@ fn Parser::next_math_line(self : Parser) -> LineSpan? {
 }
 
 ///|
-fn Parser::line_may_have_math(self : Parser, line : LineSpan) -> Bool {
-  self.i.clamped_view(start=line.first, end=line.last + 1).contains("$$")
+fn Parser::line_may_have_display_math(
+  self : Parser,
+  line : LineSpan,
+  opening~ : Bool,
+) -> Bool {
+  guard self.exts else { return false }
+  let text = self.i.clamped_view(start=line.first, end=line.last + 1)
+  (self.dollar_math_enabled() && text.contains("$$")) ||
+  (
+    self.latex_math_enabled() &&
+    text.contains(if opening { "\\[" } else { "\\]" })
+  )
 }
 
 ///|
-fn Parser::math_marks(self : Parser, line : LineSpan) -> Array[Int32] {
-  guard self.line_may_have_math(line) else { return [] }
-  let (_, tokens, _, _) = tokenize(self.i, [line], exts=true)
+fn Parser::display_math_marks(
+  self : Parser,
+  line : LineSpan,
+  opening~ : Bool,
+) -> Array[TokenMathSpanMarks] {
+  guard self.line_may_have_display_math(line, opening~) else { return [] }
+  let (_, tokens, _, _) = self.tokenize([line])
   let marks = []
   for token in tokens.0 {
-    if token is MathSpanMarks({ start, count: 2, .. }) {
-      marks.push(start)
+    if token is MathSpanMarks(mark) &&
+      mark.delimiter.display() &&
+      (if opening { mark.may_open } else { mark.may_close }) {
+      marks.push(mark)
     }
   }
   marks
@@ -113,7 +129,7 @@ fn MathContext::contains_text_marks(
 
 ///|
 /// Use the real paragraph/inline grammar, including leading reference
-/// definitions. Text locations distinguish visible delimiters from dollars in
+/// definitions. Text locations distinguish visible delimiters from marks in
 /// code, HTML, link destinations, titles, and already-parsed math.
 fn Parser::math_context(self : Parser, lines : Array[LineSpan]) -> MathContext {
   let context = { text: [], display_math: [], }
@@ -140,15 +156,20 @@ fn Parser::extend_math_paragraph(
   let context = Parser::new(
     self.i,
     strict=false,
+    math_delimiters=self.math_delimiters,
     locs=true,
     defs=self.defs.copy(),
   )
   let parsed = context.math_context(lines)
   let openers = []
+  let opening_delimiters = []
   for line in lines {
-    for start in self.math_marks(line) {
-      if parsed.contains_text_marks(start) {
-        openers.push(start)
+    for mark in self.display_math_marks(line, opening=true) {
+      if parsed.contains_text_marks(mark.start) {
+        openers.push(mark.start)
+        if !opening_delimiters.contains(mark.delimiter) {
+          opening_delimiters.push(mark.delimiter)
+        }
       }
     }
   }
@@ -160,12 +181,15 @@ fn Parser::extend_math_paragraph(
   )
   for ;; {
     candidate.push(next)
-    if !reader.math_marks(next).is_empty() {
+    if reader
+      .display_math_marks(next, opening=false)
+      .iter()
+      .any(closer => opening_delimiters.contains(closer.delimiter)) {
       let parsed = context.math_context(candidate)
       if parsed.display_math
         .iter()
         .any(loc => {
-          openers.contains(loc.first_ccode) && loc.last_line == next.pos
+          loc.last_line == next.pos && openers.contains(loc.first_ccode)
         }) {
         lines.push_iter(candidate[lines.length():].iter())
         self.curr_line_pos = reader.curr_line_pos

@@ -27,6 +27,18 @@ pub fn Doc::empty() -> Doc {
 }
 
 ///|
+/// Selects the math span delimiters available with `strict=false`.
+/// `Dollar` enables `$…$` and `$$…$$`; `Latex` enables `\(…\)` and `\[…\]`.
+/// `Both` enables both families. This selection does not affect `math` fences.
+pub(all) enum MathDelimiters {
+  Dollar
+  Latex
+  Both
+}
+
+///|
+/// Parse CommonMark. `math_delimiters` defaults to `Dollar` and is ignored
+/// when `strict=true`.
 pub fn Doc::from_string(
   defs~ : LabelDefs = Map([]),
   resolver~ : LabelResolverFn = LabelContext::default_resolver,
@@ -36,6 +48,7 @@ pub fn Doc::from_string(
   locs~ : Bool = false,
   file~ : FilePath = file_path_none,
   strict~ : Bool = true,
+  math_delimiters~ : MathDelimiters = Dollar,
   s : String,
 ) -> Doc {
   let p = Parser::new(
@@ -47,6 +60,7 @@ pub fn Doc::from_string(
     locs~,
     file~,
     strict~,
+    math_delimiters~,
     s,
   )
   let (nl, doc) = p.parse_block()

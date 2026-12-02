@@ -41,7 +41,7 @@ fn tokenize_only(
     char_code_pos += ln.length() + 1 // considering the trailing '\n'
   }
   let (_, _, lines) = p.strip_paragraph(lines1)
-  let (cidx, toks, line, _) = tokenize(p.i, lines, exts=p.exts)
+  let (cidx, toks, line, _) = p.tokenize(lines)
   (cidx, toks, line)
 }
 
@@ -2878,12 +2878,26 @@ test "should tokenize inline math" {
     ),
     content=(
       #|(
-      #|  CloserIndex({ MathSpanMarks(1): [16] }),
+      #|  CloserIndex({ MathSpanMarks(DollarInline): [16] }),
       #|  Tokens(
       #|    <Deque:
       #|      [
-      #|        MathSpanMarks({ start: 9, count: 1, may_open: true, may_close: false }),
-      #|        MathSpanMarks({ start: 16, count: 1, may_open: false, may_close: true }),
+      #|        MathSpanMarks(
+      #|          {
+      #|            start: 9,
+      #|            delimiter: DollarInline,
+      #|            may_open: true,
+      #|            may_close: false,
+      #|          },
+      #|        ),
+      #|        MathSpanMarks(
+      #|          {
+      #|            start: 16,
+      #|            delimiter: DollarInline,
+      #|            may_open: false,
+      #|            may_close: true,
+      #|          },
+      #|        ),
       #|      ]>,
       #|  ),
       #|  { pos: LinePos(1, 0), first: 1, last: 19 },

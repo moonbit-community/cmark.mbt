@@ -86,10 +86,33 @@ priv struct TokenStrikethroughMarks {
 }
 
 ///|
+#derive(Eq, Hash, Debug)
+priv enum MathSpanDelimiter {
+  DollarInline
+  DollarDisplay
+  LatexInline
+  LatexDisplay
+}
+
+///|
+fn MathSpanDelimiter::width(self : MathSpanDelimiter) -> Int32 {
+  if self is DollarInline {
+    1
+  } else {
+    2
+  }
+}
+
+///|
+fn MathSpanDelimiter::display(self : MathSpanDelimiter) -> Bool {
+  self is (DollarDisplay | LatexDisplay)
+}
+
+///|
 #derive(Debug)
 priv struct TokenMathSpanMarks {
   start : CharCodePos
-  count : Int32
+  delimiter : MathSpanDelimiter
   may_open : Bool
   may_close : Bool
 }
@@ -126,15 +149,6 @@ fn CloserIndex::has_right_brack(self : CloserIndex, after~ : Int32) -> Bool {
 ///|
 fn CloserIndex::has_right_paren(self : CloserIndex, after~ : Int32) -> Bool {
   self.exists(RightParen, after~)
-}
-
-///|
-fn CloserIndex::has_math_span(
-  self : CloserIndex,
-  count~ : Int32,
-  after~ : Int32,
-) -> Bool {
-  self.exists(MathSpanMarks(count), after~)
 }
 
 ///|
@@ -331,7 +345,19 @@ fn tokens_try_add_strikethrough_marks(
 }
 
 ///|
-fn tokens_try_add_math_span_marks(
+fn tokens_add_math_span_marks(
+  toks : Tokens,
+  cidx : CloserIndex,
+  marks : TokenMathSpanMarks,
+) -> Unit {
+  toks.push(MathSpanMarks(marks))
+  if marks.may_close {
+    cidx.add(MathSpanMarks(marks.delimiter), marks.start)
+  }
+}
+
+///|
+fn tokens_try_add_dollar_math_marks(
   toks : Tokens,
   cidx : CloserIndex,
   s : String,
@@ -339,11 +365,11 @@ fn tokens_try_add_math_span_marks(
   start~ : Int32,
 ) -> Int32 {
   let { first, last, .. } = line
-  let char = s[start].unsafe_to_char()
-  let run_last = @cmark_base.run_of(char~, s, last~, start=start + 1)
+  let run_last = @cmark_base.run_of(char='$', s, last~, start=start + 1)
   let count = run_last - start + 1
   let next = run_last + 1
   guard count <= 2 else { next }
+  let delimiter = if count == 1 { DollarInline } else { DollarDisplay }
   let mut may_open = true
   let mut may_close = true
   if count == 1 {
@@ -353,19 +379,23 @@ fn tokens_try_add_math_span_marks(
     may_close = !@char.is_ascii_whitespace(prev_char)
   }
   guard may_open || may_close else { next }
-  toks.push(MathSpanMarks({ start, count, may_open, may_close, }))
-  if may_close {
-    cidx.add(MathSpanMarks(count), start)
-  }
+  tokens_add_math_span_marks(toks, cidx, {
+    start,
+    delimiter,
+    may_open,
+    may_close,
+  })
   next
 }
 
 ///|
-fn tokenize(
-  exts~ : Bool,
-  s : String,
+fn Parser::tokenize(
+  self : Parser,
   lines : Array[LineSpan],
 ) -> (CloserIndex, Tokens, LineSpan, Bool) {
+  let s = self.i
+  let dollar_math = self.dollar_math_enabled()
+  let latex_math = self.latex_math_enabled()
   guard lines is [line, .. lines] else { abort("expected at least one line") }
   let toks : Tokens = Deque([])
   let cidx = CloserIndex::new()
@@ -384,6 +414,21 @@ fn tokenize(
       '\\' => continue lines, line, !prev_bslash, k + 1, only_newlines
       '`' =>
         (tokens_add_backtick(toks, cidx, s, line, prev_bslash~, start=k), false)
+      '(' | ')' | '[' | ']' as char if prev_bslash && latex_math => {
+        let delimiter = if char is ('(' | ')') {
+          LatexInline
+        } else {
+          LatexDisplay
+        }
+        let may_open = char is ('(' | '[')
+        tokens_add_math_span_marks(toks, cidx, {
+          start: k - 1,
+          delimiter,
+          may_open,
+          may_close: !may_open,
+        })
+        (k + 1, false)
+      }
       _ if prev_bslash => (k + 1, only_newlines)
       '*' | '_' => {
         let before = toks.0.length()
@@ -411,14 +456,20 @@ fn tokenize(
         cidx.add(RightParen, k)
         (k + 1, only_newlines)
       }
-      '~' if exts => {
+      '~' if self.exts => {
         let before = toks.0.length()
         let next = tokens_try_add_strikethrough_marks(toks, s, line, start=k)
         (next, only_newlines && toks.0.length() == before)
       }
-      '$' if exts => {
+      '$' if dollar_math => {
         let before = toks.0.length()
-        let next = tokens_try_add_math_span_marks(toks, cidx, s, line, start=k)
+        let next = tokens_try_add_dollar_math_marks(
+          toks,
+          cidx,
+          s,
+          line,
+          start=k,
+        )
         (next, only_newlines && toks.0.length() == before)
       }
       _ => (k + 1, only_newlines)
@@ -593,7 +644,7 @@ fn Parser::ext_strikethough_token(
 ///|
 fn Parser::ext_math_span_token(
   self : Parser,
-  count~ : Int32,
+  display~ : Bool,
   first~ : Int32,
   last~ : Int32,
   first_line~ : LineSpan,
@@ -603,7 +654,7 @@ fn Parser::ext_math_span_token(
   let textloc = self.text_loc_of_lines(first~, last~, first_line~, last_line~)
   let tex_layout = self.raw_tight_block_lines(spans~)
   let meta = self.meta(textloc)
-  let ms = { display: count == 2, tex_layout, }
+  let ms = { display, tex_layout, }
   let inline = ExtMathSpan({ v: ms, meta, })
   Inline({ start: first, inline, endline: last_line, next: last + 1, })
 }
@@ -675,30 +726,32 @@ fn Parser::try_math_span(
   self : Parser,
   rev_toks : Ref[RevTokens],
   start_line : LineSpan,
-  start~ : CharCodePos,
-  count~ : Int32,
+  mark : TokenMathSpanMarks,
 ) -> (LineSpan, Token)? {
-  let cstart = start
-  guard self.cidx.has_math_span(count~, after=cstart) else { None }
+  let { start: cstart, delimiter, may_open, .. } = mark
+  guard may_open && self.cidx.exists(MathSpanMarks(delimiter), after=cstart) else {
+    return None
+  }
   let old_rev_toks = rev_toks.val.0.copy()
-  let first = cstart + count
+  let width = delimiter.width()
+  let first = cstart + width
   let mut line = { ..start_line, first, }
   let spans = []
   let mut k = first
   for ;; {
     match rev_toks.val.pop() {
       None => break
-      Some(MathSpanMarks({ start, count: c, may_close, .. })) => {
-        guard c == count && may_close else { continue }
+      Some(MathSpanMarks({ start, delimiter: close, may_close, .. })) => {
+        guard close == delimiter && may_close else { continue }
         let span : Span = {
           start: line.first,
           span: { ..line, first: k, last: start - 1, },
         }
         spans.push(span)
         let t = self.ext_math_span_token(
-          count~,
+          display=delimiter.display(),
           first=cstart,
-          last=start + count - 1,
+          last=start + width - 1,
           first_line=start_line,
           last_line=line,
           spans[:],
@@ -1014,9 +1067,8 @@ fn Parser::find_link_text_tokens(
           line = line_
           acc.push(t)
         }
-      (Some(MathSpanMarks({ start, count, may_open, .. })), _) => {
-        guard may_open &&
-          self.try_math_span(rev_toks, line, start~, count~) is Some((line_, t)) else {
+      (Some(MathSpanMarks(mark)), _) => {
+        guard self.try_math_span(rev_toks, line, mark) is Some((line_, t)) else {
           continue
         }
         line = line_
@@ -1214,9 +1266,8 @@ fn Parser::first_pass(
           line = line_
           acc.push(t)
         }
-      MathSpanMarks({ start, count, may_open, .. }) => {
-        guard may_open &&
-          self.try_math_span(rev_toks, line, start~, count~) is Some((line_, t)) else {
+      MathSpanMarks(mark) => {
+        guard self.try_math_span(rev_toks, line, mark) is Some((line_, t)) else {
           continue
         }
         line = line_
@@ -1603,11 +1654,7 @@ fn Parser::parse_inline(
   lines : Array[LineSpan],
 ) -> ((Col, String), Inline) {
   let (layout, meta, lines) = self.strip_paragraph(lines)
-  let (cidx, toks, first_line, only_newlines) = tokenize(
-    self.i,
-    lines,
-    exts=self.exts,
-  )
+  let (cidx, toks, first_line, only_newlines) = self.tokenize(lines)
   let is_ = if only_newlines {
     self.last_pass(toks, first_line)
   } else {
@@ -1784,7 +1831,7 @@ fn Parser::parse_table_row(
   self : Parser,
   line : LineSpan,
 ) -> Array[(Inline, TableCellLayout)] {
-  let (cidx, toks, first_line, _) = tokenize(self.i, [line], exts=self.exts)
+  let (cidx, toks, first_line, _) = self.tokenize([line])
   self.cidx = cidx
   let toks : Ref[Tokens] = Ref(toks)
   let _ = self.first_pass(toks, first_line)
