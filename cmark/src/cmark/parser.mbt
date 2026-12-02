@@ -8,6 +8,7 @@ priv struct Parser {
   buf : StringBuilder
   /// Whether extensions are enabled.
   exts : Bool
+  math_delimiters : MathDelimiters
   /// Don't compute locations.
   no_locs : Bool
   /// Don't compute layouts.
@@ -45,6 +46,7 @@ fn Parser::new(
   locs~ : Bool = false,
   file~ : FilePath = file_path_none,
   strict~ : Bool = true,
+  math_delimiters~ : MathDelimiters = Dollar,
   i : String,
 ) -> Parser {
   {
@@ -54,6 +56,7 @@ fn Parser::new(
     no_locs: !locs,
     no_layouts: !layout,
     exts: !strict,
+    math_delimiters,
     heading_auto_ids,
     nested_links,
     defs,
@@ -68,6 +71,16 @@ fn Parser::new(
     next_non_blank_col: 0,
     tab_consumed_cols: 0,
   }
+}
+
+///|
+fn Parser::dollar_math_enabled(self : Parser) -> Bool {
+  self.exts && self.math_delimiters is (Dollar | Both)
+}
+
+///|
+fn Parser::latex_math_enabled(self : Parser) -> Bool {
+  self.exts && self.math_delimiters is (Latex | Both)
 }
 
 ///|

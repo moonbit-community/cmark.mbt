@@ -370,7 +370,7 @@ fn Parser::paragraph(self : Parser, start~ : CharCodePos) -> BlockStruct {
   Paragraph({
     maybe_ref,
     lines: [line],
-    may_have_math: self.exts && self.line_may_have_math(line),
+    may_have_math: self.line_may_have_display_math(line, opening=true),
   })
 }
 
@@ -391,7 +391,7 @@ fn Parser::add_paragraph_line(
       ..par,
       lines,
       may_have_math: par.may_have_math ||
-      (self.exts && self.line_may_have_math(line)),
+      self.line_may_have_display_math(line, opening=true),
     }),
   )
 }

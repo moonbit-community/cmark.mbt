@@ -10,7 +10,7 @@ priv enum Closer {
   Backticks(Int32)
   RightBrack
   RightParen
-  MathSpanMarks(Int32)
+  MathSpanMarks(MathSpanDelimiter)
 }
 
 ///|
