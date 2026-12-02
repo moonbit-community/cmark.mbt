@@ -83,7 +83,7 @@ fn uid(c : Context, id : String) -> String {
     if ids.contains(id1) {
       continue counter + 1
     }
-    ids.add(id1)
+    ids.insert(id1)
     break id1
   }
 }
