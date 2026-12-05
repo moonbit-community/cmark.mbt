@@ -1,0 +1,94 @@
+---
+import {
+  "moonbit-community/unicode@0.7.1",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+---
+
+///|
+#derive(FromJson)
+struct Entity {
+  characters : String
+}
+
+///|
+fn write_escaped(out : StringBuilder, text : String) -> Unit {
+  for c in text {
+    if c is ('"' | '\\') {
+      out.write_char('\\')
+      out.write_char(c)
+    } else if c != ' ' &&
+      (c.to_int() < 0x20 || @unicode.general_category(c).group() is (C | M | Z)) {
+      out.write_string("\\u{\{c.to_int().to_string(radix=16)}}")
+    } else {
+      out.write_char(c)
+    }
+  }
+}
+
+///|
+fn render_column(column : String, parts : Iter[String]) -> String raise {
+  let out = StringBuilder()
+  out.write_string("///|\nlet html_entity_\{column}s : String = \"")
+  let offsets = [0L]
+  let mut offset = 0L
+  for part in parts {
+    offset += part.length().to_int64()
+    offsets.push(offset)
+    write_escaped(out, part)
+  }
+  guard offset <= 0xffff else {
+    fail("\{column}s: total length \{offset} does not fit in UInt16 offsets")
+  }
+  out.write_string(
+    "\"\n\n///|\nlet html_entity_\{column}_offsets : ReadOnlyArray[UInt16] = [\n",
+  )
+  for row in offsets.chunks(16) {
+    let numbers = row.map(offset => offset.to_string()).join(", ")
+    out.write_string("  \{numbers},\n")
+  }
+  out.write_string("]\n")
+  out.to_string()
+}
+
+///|
+fn main {
+  guard @env.args() is [_, input, output] else {
+    fail("usage: moonx gen_entities.mbtx INPUT OUTPUT")
+  }
+  let entities : Map[String, Entity] = @json.from_json(
+    @json.parse(@fs.read_text(input)),
+  )
+  let table : Map[String, String] = Map([])
+  for key, entity in entities {
+    if key.strip_suffix(";") is Some(stem) {
+      let name = stem.strip_prefix("&").unwrap_or(stem)
+      table[name.to_owned()] = entity.characters
+    }
+  }
+  let names = table.keys().collect()
+  names.sort_by(String::lexical_compare)
+  let header =
+    $|///|
+    $|// Named character references in HTML, generated from
+    $|// <https://html.spec.whatwg.org/entities.json> by `gen_entities.mbtx`.
+    $|// To regenerate, run `moon build`. \{names.length()} entries.
+    $|//
+    $|// Entry `i` is `html_entity_names[html_entity_name_offsets[i]:html_entity_name_offsets[i + 1]]`
+    $|// (without the `&` and `;`), mapped to the same slice of `html_entity_values`.
+    $|// Names are sorted in UTF-16 code-unit order (`StringView::lexical_compare`).
+  let name_column = render_column("name", names.iter())
+  let values = names.iter().map(name => table[name])
+  let value_column = render_column("value", values)
+  @fs.write_text(
+    output,
+    "\{header}\n\n\{name_column}\n\{value_column}",
+    create_mode=CreateOrTruncate,
+  )
+  let _ = @process.run("moonfmt", ["-w", output], accepted_exit_code=code => {
+    code == 0
+  })
+}

@@ -1,6 +1,6 @@
 ///|
 // Named character references in HTML, generated from
-// <https://html.spec.whatwg.org/entities.json> by `gen_entities.py`.
+// <https://html.spec.whatwg.org/entities.json> by `gen_entities.mbtx`.
 // To regenerate, run `moon build`. 2125 entries.
 //
 // Entry `i` is `html_entity_names[html_entity_name_offsets[i]:html_entity_name_offsets[i + 1]]`

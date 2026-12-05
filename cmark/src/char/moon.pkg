@@ -5,8 +5,8 @@ import {
 options(
   "pre-build": [
     {
-      "command": "python3 $input $output",
-      "input": [ "gen_entities.py", "entities.json" ],
+      "command": "moonx $input \"$output\"",
+      "input": [ "gen_entities.mbtx", "entities.json" ],
       "output": "entities.mbt",
     },
   ],
