@@ -1,9 +1,9 @@
 name = "moonbit-community/cmark-cli"
 
-version = "0.4.18"
+version = "0.4.19"
 
 import {
-  "moonbit-community/cmark@0.4.18",
+  "moonbit-community/cmark@0.4.19",
 }
 
 repository = "https://github.com/moonbit-community/cmark.mbt"
