@@ -1099,6 +1099,7 @@ pub fn from_doc(
 
 ///|
 /// Render CommonMark String to HTML with the default parsing preferences.
+/// `cjk_friendly` opts into CJK-friendly emphasis independently of `strict`.
 ///
 /// Safe mode is enabled by default: raw HTML is replaced by comments and
 /// unsafe link and image destinations are cleared. Pass `safe=false` only
@@ -1113,6 +1114,7 @@ pub fn render(
   backend_blocks~ : Bool = false,
   safe~ : Bool = true,
   strict~ : Bool = true,
+  cjk_friendly~ : Bool = false,
   node_attributes? : NodeAttributesFn,
   s : String,
 ) -> String raise {
@@ -1120,6 +1122,6 @@ pub fn render(
     backend_blocks~,
     safe~,
     node_attributes?,
-    @cmark.Doc::from_string(s, strict~),
+    @cmark.Doc::from_string(s, strict~, cjk_friendly~),
   )
 }

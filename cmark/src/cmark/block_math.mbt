@@ -156,6 +156,7 @@ fn Parser::extend_math_paragraph(
   let context = Parser::new(
     self.i,
     strict=false,
+    cjk_friendly=self.cjk_friendly,
     math_delimiters=self.math_delimiters,
     locs=true,
     defs=self.defs.copy(),

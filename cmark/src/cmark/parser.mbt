@@ -8,6 +8,7 @@ priv struct Parser {
   buf : StringBuilder
   /// Whether extensions are enabled.
   exts : Bool
+  cjk_friendly : Bool
   math_delimiters : MathDelimiters
   /// Don't compute locations.
   no_locs : Bool
@@ -46,6 +47,7 @@ fn Parser::new(
   locs~ : Bool = false,
   file~ : FilePath = file_path_none,
   strict~ : Bool = true,
+  cjk_friendly~ : Bool = false,
   math_delimiters~ : MathDelimiters = Dollar,
   i : String,
 ) -> Parser {
@@ -56,6 +58,7 @@ fn Parser::new(
     no_locs: !locs,
     no_layouts: !layout,
     exts: !strict,
+    cjk_friendly,
     math_delimiters,
     heading_auto_ids,
     nested_links,
