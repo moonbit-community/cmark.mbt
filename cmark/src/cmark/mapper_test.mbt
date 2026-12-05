@@ -191,17 +191,25 @@ test "map_inline with Emphasis returns None when inner text is None" {
 }
 
 ///|
-test "panic block_ext_none raises error" {
+test "block_ext_none raises error" {
   let mapper = @cmark.Mapper::new()
   let block = @cmark.Block::empty()
-  let _ = mapper.block_ext_none(block)
+  try mapper.block_ext_none(block) catch {
+    @cmark.MapperError(_) => ()
+  } noraise {
+    _ => fail("expected MapperError")
+  }
 }
 
 ///|
-test "panic inline_ext_none raises error" {
+test "inline_ext_none raises error" {
   let mapper = @cmark.Mapper::new()
   let inline = @cmark.Inline::empty()
-  let _ = mapper.inline_ext_none(inline)
+  try mapper.inline_ext_none(inline) catch {
+    @cmark.MapperError(_) => ()
+  } noraise {
+    _ => fail("expected MapperError")
+  }
 }
 
 ///|
