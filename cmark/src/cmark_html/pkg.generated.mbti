@@ -10,7 +10,7 @@ import {
 // Values
 pub fn from_doc(backend_blocks? : Bool, safe~ : Bool, node_attributes? : NodeAttributesFn, @cmark.Doc) -> String raise
 
-pub fn render(backend_blocks? : Bool, safe? : Bool, strict? : Bool, node_attributes? : NodeAttributesFn, String) -> String raise
+pub fn render(backend_blocks? : Bool, safe? : Bool, strict? : Bool, cjk_friendly? : Bool, node_attributes? : NodeAttributesFn, String) -> String raise
 
 pub fn renderer(backend_blocks? : Bool, safe~ : Bool, node_attributes? : NodeAttributesFn) -> @cmark_renderer.Renderer
 

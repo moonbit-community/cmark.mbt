@@ -38,7 +38,8 @@ pub(all) enum MathDelimiters {
 
 ///|
 /// Parse CommonMark. `math_delimiters` defaults to `Dollar` and is ignored
-/// when `strict=true`.
+/// when `strict=true`. `cjk_friendly` independently enables the CommonMark
+/// CJK-friendly emphasis amendments, including when `strict=true`.
 pub fn Doc::from_string(
   defs~ : LabelDefs = Map([]),
   resolver~ : LabelResolverFn = LabelContext::default_resolver,
@@ -48,6 +49,7 @@ pub fn Doc::from_string(
   locs~ : Bool = false,
   file~ : FilePath = file_path_none,
   strict~ : Bool = true,
+  cjk_friendly~ : Bool = false,
   math_delimiters~ : MathDelimiters = Dollar,
   s : String,
 ) -> Doc {
@@ -60,6 +62,7 @@ pub fn Doc::from_string(
     locs~,
     file~,
     strict~,
+    cjk_friendly~,
     math_delimiters~,
     s,
   )

@@ -288,6 +288,7 @@ fn tokens_try_add_emphasis(
   s : String,
   line : LineSpan,
   start~ : Int32,
+  cjk_friendly~ : Bool,
 ) -> Int32 {
   let { first, last, .. } = line
   let char = s[start].unsafe_to_char()
@@ -295,14 +296,50 @@ fn tokens_try_add_emphasis(
   let count = run_last - start + 1
   let prev_char = @char.prev_char(s, first~, before=start)
   let next_char = @char.next_char(s, last~, after=run_last)
-  let is_prev_white = is_whitespace(prev_char)
+  // Only the preceding side can end in a variation sequence. FE0F selects
+  // emoji presentation and must not inherit the base character's properties.
+  let (prev_char, prev_cjk) = if cjk_friendly {
+    let cp = prev_char.to_int()
+    if cp >= 0xFE00 && cp <= 0xFE0E {
+      let base = @char.prev_char(s, first~, before=start - 1)
+      if is_space_separator(base) {
+        (prev_char, false)
+      } else {
+        let fullwidth_quote = cp == 0xFE01 &&
+          base.to_int() is (0x2018 | 0x2019 | 0x201C | 0x201D)
+        (base, char == '*' && (fullwidth_quote || is_cjk_character(base)))
+      }
+    } else {
+      (
+        prev_char,
+        char == '*' &&
+        ((cp >= 0xE0100 && cp <= 0xE01EF) || is_cjk_character(prev_char)),
+      )
+    }
+  } else {
+    (prev_char, false)
+  }
+  let is_prev_white = if cjk_friendly {
+    is_commonmark_whitespace(prev_char)
+  } else {
+    is_whitespace(prev_char)
+  }
   let is_prev_punct = is_unicode_punctuation(prev_char)
-  let is_next_white = is_whitespace(next_char)
+  let is_next_white = if cjk_friendly {
+    is_commonmark_whitespace(next_char)
+  } else {
+    is_whitespace(next_char)
+  }
   let is_next_punct = is_unicode_punctuation(next_char)
+  let cjk_boundary = cjk_friendly &&
+    char == '*' &&
+    !is_prev_white &&
+    !is_next_white &&
+    (prev_cjk || is_cjk_character(next_char))
   let is_left_flanking = !is_next_white &&
-    (!is_next_punct || is_prev_white || is_prev_punct)
+    (!is_next_punct || is_prev_white || is_prev_punct || cjk_boundary)
   let is_right_flanking = !is_prev_white &&
-    (!is_prev_punct || is_next_white || is_next_punct)
+    (!is_prev_punct || is_next_white || is_next_punct || cjk_boundary)
   let next = run_last + 1
   guard is_left_flanking || is_right_flanking else { next }
   let may_open = (char == '*' && is_left_flanking) ||
@@ -432,7 +469,13 @@ fn Parser::tokenize(
       _ if prev_bslash => (k + 1, only_newlines)
       '*' | '_' => {
         let before = toks.0.length()
-        let next = tokens_try_add_emphasis(toks, s, line, start=k)
+        let next = tokens_try_add_emphasis(
+          toks,
+          s,
+          line,
+          start=k,
+          cjk_friendly=self.cjk_friendly,
+        )
         (next, only_newlines && toks.0.length() == before)
       }
       ']' => {

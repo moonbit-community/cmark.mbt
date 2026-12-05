@@ -1,14 +1,14 @@
 // Unicode character classification with platform-specific implementations
 //
-// The JS backend calls into the engine's own Unicode data, so the
-// multi-megabyte static tables of `moonbit-community/unicode` are not shipped
-// to the browser.
+// Whitespace and punctuation use the JS engine's Unicode data on that backend.
+// CJK classification uses the dependency's width and emoji tables on every
+// backend, so its character ranges follow the same Unicode version.
 //
 // IMPLEMENTATION DIFFERENCES:
 //
 // 1. is_whitespace:
-//    - JS backend: Uses \s regex, matches only ASCII whitespace characters
-//      (space, tab, newline, carriage return, form feed, vertical tab)
+//    - JS backend: Uses \s regex, including non-ASCII spaces and U+FEFF,
+//      but excluding U+0085.
 //    - Non-JS backend: Uses the Unicode White_Space property (~25 characters)
 //      including U+2028 (Line Separator), U+2029 (Paragraph Separator), etc.
 //
@@ -31,7 +31,7 @@
 ///|
 /// Check if a character is a Unicode whitespace
 /// Uses JS regex \s for whitespace detection
-/// Note: \s only matches ASCII whitespace, not full Unicode whitespace
+/// JS \s differs from Unicode White_Space on U+0085 and U+FEFF.
 #cfg(target="js")
 pub fn is_whitespace(c : Char) -> Bool {
   is_whitespace_ffi(c.to_int())
@@ -120,4 +120,41 @@ pub fn is_punctuation(c : Char) -> Bool {
 #cfg(not(target="js"))
 fn is_unicode_punctuation(c : Char) -> Bool {
   _unicode_is_unicode_punctuation(c)
+}
+
+///|
+fn is_space_separator(c : Char) -> Bool {
+  match c {
+    ' '
+    | '\u{A0}'
+    | '\u{1680}'
+    | '\u{2000}'..<='\u{200A}'
+    | '\u{202F}'
+    | '\u{205F}'
+    | '\u{3000}' => true
+    _ => false
+  }
+}
+
+///|
+// CommonMark whitespace is Zs plus TAB, LF, FF and CR; VT is excluded.
+fn is_commonmark_whitespace(c : Char) -> Bool {
+  c is ('\t' | '\n' | '\u{C}' | '\r') || is_space_separator(c)
+}
+
+///|
+// Temporary CJK emphasis compatibility: these Unicode 18 Hangul Jamo ranges
+// supplement the width check while @unicode lacks the Script property API.
+// Once we upgrade to a release with that API, remove this helper and have
+// callers combine the upstream properties directly.
+// https://github.com/moonbit-community/tonyfettes-unicode/issues/109
+fn is_cjk_character(c : Char) -> Bool {
+  match c {
+    '\u{1160}'..<='\u{11FF}'
+    | '\u{D7B0}'..<='\u{D7C6}'
+    | '\u{D7CB}'..<='\u{D7FB}' => true
+    _ =>
+      @unicode.east_asian_width(c) is (W | F | H) &&
+      !@unicode.is_emoji_presentation(c)
+  }
 }
