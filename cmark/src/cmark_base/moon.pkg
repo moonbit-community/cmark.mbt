@@ -5,3 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
 }
+
+import {
+  "moonbitlang/core/quickcheck",
+} for "test"
