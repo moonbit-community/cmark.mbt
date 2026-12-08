@@ -235,3 +235,154 @@ test "quickcheck: Inline::id is deterministic and contains no blanks, NULs, or A
     seed=20260433,
   )
 }
+
+///|
+test "quickcheck: Seq operations match Array semantics" {
+  @quickcheck.check(
+    (arr : Array[Int32]) => {
+      let seq = @cmark.Seq::from_array(arr)
+      guard seq.length() == arr.length() && seq.is_empty() == arr.is_empty() else {
+        return false
+      }
+      guard seq.to_array() == arr else { return false }
+      for i = 0; i < arr.length(); i = i + 1 {
+        if seq.get(i) != Some(arr[i]) {
+          return false
+        }
+      }
+      guard seq.get(-1) == None && seq.get(arr.length()) == None else {
+        return false
+      }
+      let mapped = seq.map(x => x + 1).to_array()
+      let expected_mapped = arr.map(x => x + 1)
+      guard mapped == expected_mapped else { return false }
+      let fwd = seq.fold(init=[], (acc, x) => {
+        acc.push(x)
+        acc
+      })
+      let rev = seq.rev_fold(init=[], (acc, x) => {
+        acc.push(x)
+        acc
+      })
+      fwd == arr && rev == arr.rev()
+    },
+    count=250,
+    seed=20260530,
+  )
+}
+
+///|
+test "quickcheck: list_text_loc and Label::text_loc never panic on empty or non-empty Seqs" {
+  @quickcheck.check(
+    (lines : Array[String]) => {
+      let block_lines = @cmark.Seq::from_array(
+        lines.map(s => @cmark.BlockLine(@cmark.Node::new(s))),
+      )
+      ignore(@cmark.BlockLine::list_text_loc(block_lines))
+      let tights = @cmark.Seq::from_array(
+        lines.map(s => @cmark.Tight::{ blanks: "", node: @cmark.Node::new(s), }),
+      )
+      ignore(@cmark.Tight::list_text_loc(tights))
+      let label = @cmark.Label::new(key=lines.join(""), tights)
+      ignore(label.text_loc())
+      true
+    },
+    count=250,
+    seed=20260531,
+  )
+}
+
+///|
+test "quickcheck: LinkDefinitionLayout::for_dest handles parens, spaces, angle brackets, and control chars" {
+  @quickcheck.check(
+    (input : InfoStringInput) => {
+      let dest = input.tokens.join("")
+      let layout = @cmark.LinkDefinitionLayout::for_dest(dest)
+      // Any dest containing ASCII space or control char must use angle brackets.
+      let has_space_or_ctrl = dest
+        .iter()
+        .any(c => c == ' ' || c.to_int() <= 0x1F || c.to_int() == 0x7F)
+      if has_space_or_ctrl && !layout.angled_dest {
+        return false
+      }
+      true
+    },
+    count=250,
+    seed=20260532,
+  )
+}
+
+///|
+test "quickcheck: Mapper destructive and expansive transforms never panic" {
+  @quickcheck.check(
+    (input : AstDoc) => {
+      let src = input.tokens.join("")
+      let doc = @cmark.Doc::from_string(
+        src,
+        strict=false,
+        locs=true,
+        cjk_friendly=true,
+        math_delimiters=Both,
+      )
+      // 1. Delete all blocks
+      let del_blocks = @cmark.Mapper::new(block=(_, _) => {
+        @cmark.Mapper::delete()
+      })
+      ignore(del_blocks.map_doc(doc))
+      // 2. Delete all inlines
+      let del_inlines = @cmark.Mapper::new(inline=(_, _) => {
+        @cmark.Mapper::delete()
+      })
+      ignore(del_inlines.map_doc(doc))
+      // 3. Delete only Text nodes
+      let del_text = @cmark.Mapper::new(inline=(_, i) => {
+        match i {
+          Text(_) => @cmark.Mapper::delete()
+          _ => Default
+        }
+      })
+      ignore(del_text.map_doc(doc))
+      // 4. Expand every Text node into Inlines([Text, Text])
+      let expand_text = @cmark.Mapper::new(inline=(_, i) => {
+        match i {
+          Text({ v, meta, }) =>
+            @cmark.Mapper::ret(
+              Inlines({
+                v: @cmark.Seq::from_array([
+                  Text({ v, meta, }),
+                  Text({ v: "", meta, }),
+                ]),
+                meta,
+              }),
+            )
+          _ => Default
+        }
+      })
+      ignore(expand_text.map_doc(doc))
+      true
+    },
+    count=200,
+    seed=20260533,
+  )
+}
+
+///|
+test "quickcheck: Doc::from_string with custom LabelResolverFn never panics" {
+  @quickcheck.check(
+    (input : AstDoc) => {
+      let src = input.tokens.join("")
+      let drop_all = @cmark.LabelResolverFn(_ => None)
+      ignore(@cmark.Doc::from_string(src, strict=false, resolver=drop_all))
+      let keep_new = @cmark.LabelResolverFn(ctx => {
+        match ctx {
+          Def(_, cur) => Some(cur)
+          Ref(_, _, def) => def
+        }
+      })
+      ignore(@cmark.Doc::from_string(src, strict=false, resolver=keep_new))
+      true
+    },
+    count=200,
+    seed=20260534,
+  )
+}
