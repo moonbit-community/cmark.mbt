@@ -233,3 +233,254 @@ test "quickcheck: cmark_base multiline scanners never panic across line spans" {
     seed=20260403,
   )
 }
+
+///|
+#derive(Debug, Shrink)
+struct ValidTextLoc {
+  first_ccode : Int32
+  len : Int32
+  first_line_num : Int32
+  line_delta : Int32
+}
+
+///|
+impl @quickcheck.Arbitrary for ValidTextLoc with fn arbitrary(_size, rs) {
+  {
+    first_ccode: rs.next_uint(limit=500).reinterpret_as_int(),
+    len: rs.next_uint(limit=200).reinterpret_as_int(),
+    first_line_num: rs.next_uint(limit=100).reinterpret_as_int() + 1,
+    line_delta: rs.next_uint(limit=20).reinterpret_as_int(),
+  }
+}
+
+///|
+fn ValidTextLoc::to_loc(self : ValidTextLoc) -> @cmark_base.TextLoc {
+  let first = if self.first_ccode < 0 { 0 } else { self.first_ccode }
+  let len = if self.len < 0 { 0 } else { self.len }
+  let last = first + len
+  let l1 = if self.first_line_num < 1 { 1 } else { self.first_line_num }
+  let dl = if self.line_delta < 0 { 0 } else { self.line_delta }
+  {
+    file: "test.md",
+    first_ccode: first,
+    last_ccode: last,
+    first_line: LinePos(l1, first),
+    last_line: LinePos(l1 + dl, last),
+  }
+}
+
+///|
+test "quickcheck: TextLoc algebra (span, to_first, to_last, reloc, JSON)" {
+  @quickcheck.check(
+    (pair : (ValidTextLoc, ValidTextLoc)) => {
+      let a = pair.0.to_loc()
+      let b = pair.1.to_loc()
+      // span idempotence, commutativity (on bounds), and containment
+      let aa = a.span(a)
+      let ab = a.span(b)
+      let ba = b.span(a)
+      guard aa == a else { return false }
+      guard ab.first_ccode == ba.first_ccode && ab.last_ccode == ba.last_ccode else {
+        return false
+      }
+      guard ab.first_ccode <= a.first_ccode &&
+        ab.first_ccode <= b.first_ccode &&
+        ab.last_ccode >= a.last_ccode &&
+        ab.last_ccode >= b.last_ccode else {
+        return false
+      }
+      // to_first / to_last stay within [first_ccode, last_ccode]
+      let f = a.to_first()
+      let l = a.to_last()
+      guard f.first_ccode == a.first_ccode && f.last_ccode == a.first_ccode else {
+        return false
+      }
+      guard l.first_ccode == a.last_ccode && l.last_ccode == a.last_ccode else {
+        return false
+      }
+      // TextLoc::after() semantics are tracked in #202.
+      // reloc starts at a and ends at b
+      let rel = a.reloc(b)
+      guard rel.first_ccode == a.first_ccode && rel.last_ccode == b.last_ccode else {
+        return false
+      }
+      // JSON round-trip
+      let json = @json.ToJson::to_json(a)
+      let decoded : @cmark_base.TextLoc = @json.from_json(json) catch {
+        _ => return false
+      }
+      decoded == a
+    },
+    count=300,
+    seed=20260520,
+  )
+}
+
+///|
+test "quickcheck: Meta comparison is a total order and distinguishes none vs new" {
+  @quickcheck.check(
+    (triple : (ValidTextLoc, ValidTextLoc, ValidTextLoc)) => {
+      let m1 = @cmark_base.Meta::new(loc=triple.0.to_loc())
+      let m2 = @cmark_base.Meta::new(loc=triple.1.to_loc())
+      let m3 = @cmark_base.Meta::new(loc=triple.2.to_loc())
+      let none_meta = @cmark_base.Meta::none()
+      guard none_meta.is_none() && !m1.is_none() else { return false }
+      // Reflexivity
+      guard m1 == m1 && m1.compare(m1) == 0 else { return false }
+      // Antisymmetry
+      let c12 = m1.compare(m2)
+      let c21 = m2.compare(m1)
+      guard (c12 == 0) == (c21 == 0) &&
+        (c12 < 0) == (c21 > 0) &&
+        (c12 == 0) == (m1 == m2) else {
+        return false
+      }
+      // Transitivity
+      let c23 = m2.compare(m3)
+      let c13 = m1.compare(m3)
+      if c12 <= 0 && c23 <= 0 && c13 > 0 {
+        return false
+      }
+      if c12 >= 0 && c23 >= 0 && c13 < 0 {
+        return false
+      }
+      true
+    },
+    count=250,
+    seed=20260522,
+  )
+}
+
+///|
+#derive(Debug, Shrink)
+struct ListTypeCase {
+  kind : Int32
+  start : Int32
+}
+
+///|
+impl @quickcheck.Arbitrary for ListTypeCase with fn arbitrary(_size, rs) {
+  {
+    kind: rs.next_uint(limit=5).reinterpret_as_int(),
+    start: rs.next_uint(limit=100).reinterpret_as_int(),
+  }
+}
+
+///|
+fn ListTypeCase::to_list_type(self : ListTypeCase) -> @cmark_base.ListType {
+  let k = (if self.kind < 0 { -self.kind } else { self.kind }) % 5
+  let s = if self.start < 0 { 0 } else { self.start }
+  match k {
+    0 => Unordered('-')
+    1 => Unordered('+')
+    2 => Unordered('*')
+    3 => Ordered(s, '.')
+    _ => Ordered(s, ')')
+  }
+}
+
+///|
+test "quickcheck: ListType::is_same_type is an equivalence relation" {
+  @quickcheck.check(
+    (triple : (ListTypeCase, ListTypeCase, ListTypeCase)) => {
+      let a = triple.0.to_list_type()
+      let b = triple.1.to_list_type()
+      let c = triple.2.to_list_type()
+      let refl = a.is_same_type(a)
+      let sym = a.is_same_type(b) == b.is_same_type(a)
+      let trans = !(a.is_same_type(b) && b.is_same_type(c)) || a.is_same_type(c)
+      refl && sym && trans
+    },
+    count=250,
+    seed=20260523,
+  )
+}
+
+///|
+test "quickcheck: cmark_base LineType classifiers satisfy semantic postconditions" {
+  @quickcheck.check(
+    (input : ScannerInput) => {
+      let (s, start, last) = input.as_slice()
+      if last < start {
+        return true
+      }
+      match @cmark_base.LineType::atx_heading(s, last~, start~) {
+        AtxHeadingLine(level, after_open, first, h_last) =>
+          if !(level >= 1 &&
+            level <= 6 &&
+            start <= after_open &&
+            after_open <= first &&
+            first <= h_last + 1 &&
+            h_last <= last) {
+            return false
+          }
+        Nomatch => ()
+        _ => return false
+      }
+      match @cmark_base.LineType::fenced_code_block_start(s, last~, start~) {
+        FencedCodeBlockLine(open_first, open_last, info) => {
+          let fence_len = open_last - open_first + 1
+          guard start <= open_first && open_last <= last && fence_len >= 3 else {
+            return false
+          }
+          let ch = s[open_first]
+          guard ch == '`' || ch == '~' else { return false }
+          if info is Some((i_first, i_last)) {
+            guard open_last < i_first && i_first <= i_last && i_last <= last else {
+              return false
+            }
+            if ch == '`' {
+              for k = i_first; k <= i_last; k = k + 1 {
+                if s[k] == '`' {
+                  return false
+                }
+              }
+            }
+          }
+        }
+        Nomatch => ()
+        _ => return false
+      }
+      match @cmark_base.LineType::setext_heading_underline(s, last~, start~) {
+        SetextUnderlineLine(level, end_pos) =>
+          if !((level == 1 || level == 2) && start <= end_pos && end_pos <= last) {
+            return false
+          }
+        Nomatch => ()
+        _ => return false
+      }
+      match @cmark_base.LineType::list_marker(s, last~, start~) {
+        ListMarkerLine(ty, end_pos) => {
+          guard start <= end_pos && end_pos <= last else { return false }
+          match ty {
+            Ordered(n, sep) =>
+              if !(n >= 0 && n <= 999_999_999 && (sep == '.' || sep == ')')) {
+                return false
+              }
+            Unordered(c) =>
+              if !(c == '-' || c == '+' || c == '*') {
+                return false
+              }
+          }
+        }
+        Nomatch => ()
+        _ => return false
+      }
+      for fence in [('`', 3), ('`', 5), ('~', 3), ('~', 4)] {
+        match
+          @cmark_base.FencedCodeBlockContinue::new(s, fence~, last~, start~) {
+          Close(c_first, c_last) =>
+            if !(start <= c_first &&
+              c_last <= last &&
+              c_last - c_first + 1 >= fence.1) {
+              return false
+            }
+          Code => ()
+        }
+      }
+      true
+    },
+    count=400,
+    seed=20260521,
+  )
+}

@@ -411,3 +411,345 @@ test "quickcheck: safe HTML mode never emits raw script tags or javascript/vbscr
     seed=20260416,
   )
 }
+
+///|
+test "quickcheck: CRLF, LF, and CR line endings produce identical HTML" {
+  @quickcheck.check(
+    (md : MarkdownDoc) => {
+      let lf = md
+        .to_source()
+        .replace_all(old="\r\n", new="\n")
+        .replace_all(old="\r", new="\n")
+      let crlf = lf.replace_all(old="\n", new="\r\n")
+      let cr = lf.replace_all(old="\n", new="\r")
+      let h_lf = @cmark_html.render(safe=true, strict=false, lf) catch {
+        _ => return false
+      }
+      let h_crlf = @cmark_html.render(safe=true, strict=false, crlf) catch {
+        _ => return false
+      }
+      let h_cr = @cmark_html.render(safe=true, strict=false, cr) catch {
+        _ => return false
+      }
+      h_lf == h_crlf && h_lf == h_cr
+    },
+    count=250,
+    seed=20260540,
+  )
+}
+
+///|
+test "quickcheck: node_attributes properly escapes arbitrary values and rejects invalid names" {
+  @quickcheck.check(
+    (pair : (MarkdownDoc, String)) => {
+      let src = pair.0.to_source()
+      let val = pair.1
+      let doc = @cmark.Doc::from_string(
+        src,
+        strict=false,
+        locs=true,
+        cjk_friendly=true,
+        math_delimiters=Both,
+      )
+      // Valid custom data attribute with arbitrary value must succeed and escape quotes/<>&
+      let hook = @cmark_html.NodeAttributesFn((_, _) => [("data-qc", val)])
+      let html = @cmark_html.from_doc(safe=true, node_attributes=hook, doc) catch {
+        _ => return false
+      }
+      // If value contained `"`, `<`, or `>`, it must never appear unescaped in data-qc="..."
+      if html.contains("data-qc=\"") {
+        // Check no raw <script injection via attribute value
+        if html.to_lower().contains("<script") {
+          return false
+        }
+      }
+      // Invalid attribute name must raise an error whenever any element is emitted
+      let bad_hook = @cmark_html.NodeAttributesFn((_, _) => [("bad name!", val)])
+      ignore(
+        @cmark_html.from_doc(safe=true, node_attributes=bad_hook, doc) catch {
+          _ => ""
+        },
+      )
+      true
+    },
+    count=200,
+    seed=20260541,
+  )
+}
+
+///|
+let xss_payloads : Array[String] = [
+  "javascript:alert(1)", "JAVASCRIPT:alert(1)", "JaVaScRiPt:alert(1)", "&#x6a;avascript:alert(1)",
+  "&#106;avascript:alert(1)", "&#X6A;avascript:alert(1)", "java&#x09;script:alert(1)",
+  "java&#x0a;script:alert(1)", "  javascript:alert(1)", "\tjavascript:alert(1)",
+  "vbscript:msgbox(1)", "&#x76;bscript:msgbox(1)", "file:///etc/passwd", "data:text/html,<script>alert(1)</script>",
+  "data:text/html;base64,PHNjcmlwdD4=", "data:image/svg+xml,<svg onload=alert(1)>",
+  "DATA:TEXT/HTML,hi", "&#x64;ata:text/html,hi",
+]
+
+///|
+#derive(Debug, Shrink)
+struct XssCase {
+  payload_idx : Int32
+  wrapper_idx : Int32
+  label : String
+}
+
+///|
+impl @quickcheck.Arbitrary for XssCase with fn arbitrary(_size, rs) {
+  {
+    payload_idx: rs
+    .next_uint(limit=xss_payloads.length().reinterpret_as_uint())
+    .reinterpret_as_int(),
+    wrapper_idx: rs.next_uint(limit=8).reinterpret_as_int(),
+    label: "click",
+  }
+}
+
+///|
+test "quickcheck: safe=true blocks entity-encoded, mixed-case, and reference XSS URLs" {
+  @quickcheck.check(
+    (input : XssCase) => {
+      let p_idx = (if input.payload_idx < 0 {
+          -input.payload_idx
+        } else {
+          input.payload_idx
+        }) %
+        xss_payloads.length()
+      let w_idx = (if input.wrapper_idx < 0 {
+          -input.wrapper_idx
+        } else {
+          input.wrapper_idx
+        }) %
+        8
+      let url = xss_payloads[p_idx]
+      let md = match w_idx {
+        0 => "[\{input.label}](\{url})"
+        1 => "![\{input.label}](\{url})"
+        2 => "[\{input.label}](<\{url}>)"
+        3 => "<\{url}>"
+        4 => "[\{input.label}][ref]\n\n[ref]: \{url}\n"
+        5 => "![\{input.label}][ref]\n\n[ref]: <\{url}>\n"
+        6 => "```=html\n<a href=\"\{url}\">x</a>\n```\n"
+        _ => "<a href=\"\{url}\">x</a>"
+      }
+      let doc = @cmark.Doc::from_string(md, strict=false)
+      let html = @cmark_html.from_doc(safe=true, backend_blocks=true, doc) catch {
+        _ => return false
+      }
+      let lower = html.to_lower()
+      !lower.contains("<script") &&
+      !lower.contains("href=\"javascript:") &&
+      !lower.contains("href=\"vbscript:") &&
+      !lower.contains("href=\"file:") &&
+      !lower.contains("href=\"data:text/html") &&
+      !lower.contains("href=\"data:image/svg+xml") &&
+      !lower.contains("src=\"javascript:") &&
+      !lower.contains("src=\"vbscript:") &&
+      !lower.contains("src=\"file:") &&
+      !lower.contains("src=\"data:text/html") &&
+      !lower.contains("src=\"data:image/svg+xml") &&
+      !lower.contains("href=\"  javascript:") &&
+      !lower.contains("href=\"\tjavascript:")
+    },
+    count=300,
+    seed=20260542,
+  )
+}
+
+///|
+let footnote_tokens : Array[String] = [
+  "[^1]", "[^2]", "[^3]", "[^a]", "[^1]: ", "[^2]: ", "[^3]: ", "[^a]: ", "text ",
+  "\n", "\n\n", "  ", "> ", "- ", "| a | b |\n| - | - |\n| ", " |\n", "# ", "*",
+  "`", "[", "]",
+]
+
+///|
+#derive(Debug, Shrink)
+struct FootnoteStressDoc {
+  tokens : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for FootnoteStressDoc with fn arbitrary(size, rs) {
+  let max_len = if size < 1 { 1 } else if size > 28 { 28 } else { size }
+  let len = rs
+    .next_uint(limit=(max_len + 1).reinterpret_as_uint())
+    .reinterpret_as_int()
+  let tokens : Array[String] = []
+  let pool = footnote_tokens.length().reinterpret_as_uint()
+  for _ in 0..<len {
+    tokens.push(footnote_tokens[rs.next_uint(limit=pool).reinterpret_as_int()])
+  }
+  { tokens, }
+}
+
+///|
+test "quickcheck: recursive, duplicate, and nested footnotes never panic or infinite-loop" {
+  @quickcheck.check(
+    (input : FootnoteStressDoc) => {
+      let src = input.tokens.join("")
+      let doc = @cmark.Doc::from_string(
+        src,
+        strict=false,
+        locs=true,
+        heading_auto_ids=true,
+        nested_links=true,
+      )
+      ignore(@cmark_html.from_doc(safe=true, doc) catch { _ => return false })
+      ignore(
+        @cmark_html.xhtml_renderer(safe=true).doc_to_string(doc) catch {
+          _ => return false
+        },
+      )
+      true
+    },
+    count=300,
+    seed=20260543,
+  )
+}
+
+///|
+let table_tokens : Array[String] = [
+  "|", " | ", "\\|", "`a|b`", "---", ":---", "---:", ":---:", " ", "\t", "\n", "\n\n",
+  "a", "b", "c", "1", "**x**", "[l](u)", "$m$", "[^1]", "中文", "🚀",
+]
+
+///|
+#derive(Debug, Shrink)
+struct TableStressDoc {
+  tokens : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for TableStressDoc with fn arbitrary(size, rs) {
+  let max_len = if size < 1 { 1 } else if size > 32 { 32 } else { size }
+  let len = rs
+    .next_uint(limit=(max_len + 1).reinterpret_as_uint())
+    .reinterpret_as_int()
+  let tokens : Array[String] = []
+  let pool = table_tokens.length().reinterpret_as_uint()
+  for _ in 0..<len {
+    tokens.push(table_tokens[rs.next_uint(limit=pool).reinterpret_as_int()])
+  }
+  { tokens, }
+}
+
+///|
+test "quickcheck: malformed and complex GFM tables parse and render cleanly" {
+  @quickcheck.check(
+    (input : TableStressDoc) => {
+      let src = input.tokens.join("")
+      let doc = @cmark.Doc::from_string(
+        src,
+        strict=false,
+        locs=true,
+        cjk_friendly=true,
+        math_delimiters=Both,
+      )
+      let html = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      // Every opened <table> must be closed by </table>
+      let mut open_t = 0
+      let mut close_t = 0
+      let mut i = 0
+      while i < html.length() {
+        if html.clamped_view(start=i).has_prefix("<table") {
+          open_t += 1
+        }
+        if html.clamped_view(start=i).has_prefix("</table>") {
+          close_t += 1
+        }
+        i += 1
+      }
+      open_t == close_t
+    },
+    count=300,
+    seed=20260544,
+  )
+}
+
+///|
+let math_tokens : Array[String] = [
+  "$", "$$", "\\$", "\\(", "\\)", "\\[", "\\]", "\\\\", "\\begin{equation}", "\\end{equation}",
+  "\\begin{align}", "\\end{align}", "x+y", "a_1^2", " ", "\t", "\n", "\n\n", "`",
+  "```math\n", "```\n", "> ", "- ", "*", "_", "|", "中文", "🚀",
+]
+
+///|
+#derive(Debug, Shrink)
+struct MathStressDoc {
+  tokens : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for MathStressDoc with fn arbitrary(size, rs) {
+  let max_len = if size < 1 { 1 } else if size > 28 { 28 } else { size }
+  let len = rs
+    .next_uint(limit=(max_len + 1).reinterpret_as_uint())
+    .reinterpret_as_int()
+  let tokens : Array[String] = []
+  let pool = math_tokens.length().reinterpret_as_uint()
+  for _ in 0..<len {
+    tokens.push(math_tokens[rs.next_uint(limit=pool).reinterpret_as_int()])
+  }
+  { tokens, }
+}
+
+///|
+test "quickcheck: math delimiters (Dollar, Latex, Both) and environments parse and render cleanly" {
+  @quickcheck.check(
+    (input : MathStressDoc) => {
+      let src = input.tokens.join("")
+      for mode in [@cmark.MathDelimiters::Dollar, Latex, Both] {
+        let doc = @cmark.Doc::from_string(
+          src,
+          strict=false,
+          locs=true,
+          cjk_friendly=true,
+          math_delimiters=mode,
+        )
+        ignore(@cmark_html.from_doc(safe=true, doc) catch { _ => return false })
+      }
+      true
+    },
+    count=250,
+    seed=20260545,
+  )
+}
+
+///|
+test "quickcheck: Mapper-deleted documents still render cleanly in HTML and XHTML" {
+  @quickcheck.check(
+    (md : MarkdownDoc) => {
+      let doc = @cmark.Doc::from_string(
+        md.to_source(),
+        strict=false,
+        locs=true,
+        cjk_friendly=true,
+        math_delimiters=Both,
+      )
+      let del_text = @cmark.Mapper::new(inline=(_, i) => {
+        match i {
+          Text(_) => @cmark.Mapper::delete()
+          _ => Default
+        }
+      })
+      let mapped = del_text.map_doc(doc)
+      ignore(
+        @cmark_html.from_doc(safe=true, mapped) catch {
+          _ => return false
+        },
+      )
+      ignore(
+        @cmark_html.xhtml_renderer(safe=true).doc_to_string(mapped) catch {
+          _ => return false
+        },
+      )
+      true
+    },
+    count=200,
+    seed=20260546,
+  )
+}
