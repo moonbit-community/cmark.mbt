@@ -49,16 +49,19 @@ test "ascii_octdigit_to_int normal cases" {
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic ascii_octdigit_to_int invalid input" {
   ignore(@char.ascii_octdigit_to_int('8'))
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic ascii_hexdigit_to_int non hex char" {
   ignore(@char.ascii_hexdigit_to_int('g'))
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic ascii_digit_to_int with non-digit" {
   ignore(@char.ascii_digit_to_int('a'))
 }

@@ -14,6 +14,7 @@ test "length_utf8 with multibyte char 3" {
 }
 
 ///|
+#cfg(not(target="native"))
 test "panic length_utf8 with invalid char" {
   let invalid = 0x110000
   ignore(@char.length_utf8(invalid))
