@@ -617,7 +617,7 @@ pub extend TableCellLayout with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend TableCellLayout with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend TableCellLayout with Compare::{lt, le, ge, compare, gt}
 
 ///|
 pub fn Table::new(
