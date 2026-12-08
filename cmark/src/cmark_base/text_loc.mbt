@@ -16,7 +16,7 @@ pub extend TextLoc with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend TextLoc with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend TextLoc with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated
@@ -137,7 +137,7 @@ pub extend LinePos with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend LinePos with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend LinePos with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated
@@ -173,7 +173,7 @@ pub extend LineSpan with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend LineSpan with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend LineSpan with Compare::{lt, le, ge, compare, gt}
 
 ///|
 ///  A line span with the byte position on where the line starts (inside a CommonMark container).  The [line_start] is the start of line in the container, the [line_span] has the actual data. The characters in the \[[line_start];[line_span.first - 1]\] are blanks.
@@ -196,7 +196,7 @@ pub extend Span with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend Span with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend Span with Compare::{lt, le, ge, compare, gt}
 
 ///|
 pub(all) struct NextLineFn[A]((A) -> LineSpan?)

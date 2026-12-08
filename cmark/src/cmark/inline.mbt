@@ -283,7 +283,7 @@ pub extend InlineBreakType with Eq::{not_equal, equal}
 ///|
 #deprecated
 #doc(hidden)
-pub extend InlineBreakType with Compare::{op_lt, op_le, op_ge, compare, op_gt}
+pub extend InlineBreakType with Compare::{lt, le, ge, compare, gt}
 
 ///|
 #deprecated
