@@ -71,10 +71,10 @@ pub fn TextLoc::to_last(self : TextLoc) -> TextLoc {
 pub fn TextLoc::after(self : TextLoc) -> TextLoc {
   {
     ..self,
-    first_ccode: self.first_ccode + 1,
-    last_ccode: char_code_pos_none,
+    first_ccode: self.last_ccode + 1,
+    last_ccode: self.last_ccode,
     first_line: self.last_line,
-    last_line: line_pos_none,
+    last_line: self.last_line,
   }
 }
 

@@ -270,7 +270,7 @@ fn ValidTextLoc::to_loc(self : ValidTextLoc) -> @cmark_base.TextLoc {
 }
 
 ///|
-test "quickcheck: TextLoc algebra (span, to_first, to_last, reloc, JSON)" {
+test "quickcheck: TextLoc algebra (span, to_first, to_last, after, reloc, JSON)" {
   @quickcheck.check(
     (pair : (ValidTextLoc, ValidTextLoc)) => {
       let a = pair.0.to_loc()
@@ -298,7 +298,15 @@ test "quickcheck: TextLoc algebra (span, to_first, to_last, reloc, JSON)" {
       guard l.first_ccode == a.last_ccode && l.last_ccode == a.last_ccode else {
         return false
       }
-      // TextLoc::after() semantics are tracked in #202.
+      // after() is an empty location immediately following a.last_ccode
+      let aft = a.after()
+      guard aft.is_empty() &&
+        aft.first_ccode == a.last_ccode + 1 &&
+        aft.last_ccode == a.last_ccode &&
+        aft.first_line == a.last_line &&
+        aft.last_line == a.last_line else {
+        return false
+      }
       // reloc starts at a and ends at b
       let rel = a.reloc(b)
       guard rel.first_ccode == a.first_ccode && rel.last_ccode == b.last_ccode else {
@@ -482,5 +490,147 @@ test "quickcheck: cmark_base LineType classifiers satisfy semantic postcondition
     },
     count=400,
     seed=20260521,
+  )
+}
+
+///|
+let escape_fragments : Array[String] = [
+  "a", "b", "\\", "\\\\", "\\\\\\", "|", "]", " ", "中", "🚀",
+]
+
+///|
+#derive(Debug, Shrink)
+struct EscapeScanInput {
+  tokens : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for EscapeScanInput with fn arbitrary(size, rs) {
+  let max_len = if size < 1 { 1 } else if size > 14 { 14 } else { size }
+  let len = rs
+    .next_uint(limit=(max_len + 1).reinterpret_as_uint())
+    .reinterpret_as_int()
+  let tokens : Array[String] = []
+  let pool = escape_fragments.length().reinterpret_as_uint()
+  for _ in 0..<len {
+    tokens.push(escape_fragments[rs.next_uint(limit=pool).reinterpret_as_int()])
+  }
+  { tokens, }
+}
+
+///|
+test "quickcheck: first_non_escaped_char tracks backslash parity accurately" {
+  @quickcheck.check(
+    (input : EscapeScanInput) => {
+      let s = input.tokens.join("")
+      let n = s.length()
+      if n == 0 {
+        return @cmark_base.first_non_escaped_char('|', s, last=-1, start=0) == 0
+      }
+      for target in ['|', ']'] {
+        let got = @cmark_base.first_non_escaped_char(
+          target,
+          s,
+          last=n - 1,
+          start=0,
+        )
+        let target_u16 = target.to_int().to_uint16()
+        let mut expected = n
+        for k = 0; k < n; k = k + 1 {
+          if s[k] == target_u16 {
+            let mut bs = 0
+            let mut j = k - 1
+            while j >= 0 && s[j] == '\\' {
+              bs += 1
+              j -= 1
+            }
+            if bs % 2 == 0 {
+              expected = k
+              break
+            }
+          }
+        }
+        if got != expected {
+          return false
+        }
+      }
+      true
+    },
+    count=300,
+    seed=20260524,
+  )
+}
+
+///|
+let label_words : Array[String] = ["a", "foo", "Bar", "1", "中", "  "]
+
+///|
+#derive(Debug, Shrink)
+struct MultilineLabelInput {
+  lines : Array[String]
+  trailing_nl : Bool
+}
+
+///|
+impl @quickcheck.Arbitrary for MultilineLabelInput with fn arbitrary(size, rs) {
+  let max_lines = if size < 1 { 1 } else if size > 4 { 4 } else { size }
+  let n = rs
+    .next_uint(limit=max_lines.reinterpret_as_uint())
+    .reinterpret_as_int() +
+    1
+  let lines : Array[String] = []
+  let pool = label_words.length().reinterpret_as_uint()
+  for _ in 0..<n {
+    lines.push(label_words[rs.next_uint(limit=pool).reinterpret_as_int()])
+  }
+  { lines, trailing_nl: rs.next_uint(limit=2) == 0, }
+}
+
+///|
+test "quickcheck: link_label handles multiline 1-char lines and never leaves leading/trailing spaces" {
+  @quickcheck.check(
+    (input : MultilineLabelInput) => {
+      // Ensure every line has at least one non-blank char so the label is valid
+      let clean_lines = input.lines.map(l => {
+        let trimmed = l
+          .replace_all(old="[", new="")
+          .replace_all(old="]", new="")
+          .replace_all(old="\\", new="")
+          .replace_all(old="\r", new="")
+          .replace_all(old="\n", new="")
+          .trim()
+          .to_owned()
+        if trimmed.is_empty() {
+          "a"
+        } else {
+          trimmed
+        }
+      })
+      if clean_lines.is_empty() {
+        return true
+      }
+      let joined = clean_lines.join("\n")
+      let s = if input.trailing_nl { "[\{joined}\n]" } else { "[\{joined}]" }
+      let spans = build_line_spans(s)
+      let idx : Ref[Int32] = Ref(1)
+      let next_line : @cmark_base.NextLineFn[Ref[Int32]] = NextLineFn(st => {
+        let i = st.val
+        if i < spans.length() {
+          st.val = i + 1
+          Some(spans[i])
+        } else {
+          None
+        }
+      })
+      let buf = StringBuilder()
+      match
+        @cmark_base.link_label(buf, next_line~, s, idx, line=spans[0], start=0) {
+        Some((_, _, _, key)) =>
+          !key.is_empty() && !key.has_prefix(" ") && !key.has_suffix(" ")
+        None => false
+      }
+    },
+    count=250,
+    seed=20260525,
   )
 }

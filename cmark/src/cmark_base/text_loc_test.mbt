@@ -74,3 +74,20 @@ test "TextLoc to_last method" {
   debug_inspect(loc_transformed.first_ccode, content="20")
   debug_inspect(loc_transformed.first_line, content="LinePos(1, 20)")
 }
+
+///|
+test "TextLoc::after preserves last_ccode and last_line (#202)" {
+  let loc : @cmark_base.TextLoc = {
+    file: "test.md",
+    first_ccode: 10,
+    last_ccode: 20,
+    first_line: LinePos(1, 10),
+    last_line: LinePos(2, 20),
+  }
+  let after_loc = loc.after()
+  debug_inspect(after_loc.is_empty(), content="true")
+  debug_inspect(after_loc.first_ccode, content="21")
+  debug_inspect(after_loc.last_ccode, content="20")
+  debug_inspect(after_loc.first_line, content="LinePos(2, 20)")
+  debug_inspect(after_loc.last_line, content="LinePos(2, 20)")
+}
