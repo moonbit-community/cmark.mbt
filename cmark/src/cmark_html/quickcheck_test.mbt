@@ -996,3 +996,96 @@ test "quickcheck: autolink respects safe=false vs safe=true consistently" {
     seed=20260549,
   )
 }
+
+///|
+let adjacent_fn_tokens : Array[String] = [
+  "[^1]", "[^2]", "[^3]", "[^undef]", "[foo]", "[click](https://example.com)", "[]",
+  " ", "word",
+]
+
+///|
+#derive(Debug, Shrink)
+struct AdjacentFootnoteChain {
+  tokens : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for AdjacentFootnoteChain with fn arbitrary(size, rs) {
+  let max_len = if size < 2 { 2 } else if size > 14 { 14 } else { size }
+  let len = 1 +
+    rs.next_uint(limit=max_len.reinterpret_as_uint()).reinterpret_as_int()
+  let tokens : Array[String] = []
+  let pool = adjacent_fn_tokens.length().reinterpret_as_uint()
+  for _ in 0..<len {
+    tokens.push(
+      adjacent_fn_tokens[rs.next_uint(limit=pool).reinterpret_as_int()],
+    )
+  }
+  { tokens, }
+}
+
+///|
+fn count_substr(haystack : String, needle : String) -> Int32 {
+  let mut count = 0
+  let mut i = 0
+  let n = haystack.length()
+  let m = needle.length()
+  while i + m <= n {
+    if haystack.clamped_view(start=i).has_prefix(needle) {
+      count += 1
+      i += m
+    } else {
+      i += 1
+    }
+  }
+  count
+}
+
+///|
+test "quickcheck: adjacent footnote chains preserve every defined footnote as superscript ref (#194)" {
+  @quickcheck.check(
+    (chain : AdjacentFootnoteChain) => {
+      let body = chain.tokens.join("")
+      let src = "P \{body}.\n\n[^1]: One.\n\n[^2]: Two.\n\n[^3]: Three.\n\n[foo]: https://foo.example\n"
+      let doc = @cmark.Doc::from_string(src, strict=false)
+      let html = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      // Count expected defined footnote refs: note that `[foo]` or `[]` immediately
+      // followed by `[^k]` forms a cmarkit full-reference footnote link, while every
+      // `[^1]`/`[^2]`/`[^3]` not preceded by `[foo]`/`[]` must render as superscript.
+      let mut expected_1 = 0
+      let mut expected_2 = 0
+      let mut expected_3 = 0
+      for tok in chain.tokens {
+        match tok {
+          "[^1]" => expected_1 += 1
+          "[^2]" => expected_2 += 1
+          "[^3]" => expected_3 += 1
+          _ => ()
+        }
+      }
+      let actual_1 = count_substr(html, "href=\"#fn-1\"")
+      let actual_2 = count_substr(html, "href=\"#fn-2\"")
+      let actual_3 = count_substr(html, "href=\"#fn-3\"")
+      let total_expected = expected_1 + expected_2 + expected_3
+      let total_noterefs = count_substr(html, "role=\"doc-noteref\"")
+      let total_backlinks = count_substr(html, "role=\"doc-backlink\"")
+      // No defined footnote marker should ever be swallowed into a full-ref link's
+      // visible text, and an undefined footnote marker `[^undef]` must never be
+      // swallowed into a footnote reference link's visible text.
+      let no_swallowed_caret = !html.contains(">^1</a>") &&
+        !html.contains(">^2</a>") &&
+        !html.contains(">^3</a>") &&
+        !html.contains("role=\"doc-noteref\">^undef</a>")
+      actual_1 == expected_1 &&
+      actual_2 == expected_2 &&
+      actual_3 == expected_3 &&
+      total_noterefs == total_expected &&
+      total_backlinks == total_expected &&
+      no_swallowed_caret
+    },
+    count=300,
+    seed=20260550,
+  )
+}

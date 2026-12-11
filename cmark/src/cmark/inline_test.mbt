@@ -836,3 +836,50 @@ test "InlineCodeSpan::from_string handles single backtick, outer spaces, and new
   debug_inspect(tab_nl.backticks, content="1")
   debug_inspect(tab_nl.code(), content="\"  \"")
 }
+
+///|
+test "adjacent footnote references parse as separate shortcut refs with exact locs (#194)" {
+  let src =
+    #|[^1][^2]
+    #|
+    #|[^1]: First.
+    #|[^2]: Second.
+  let doc = @cmark.Doc::from_string(src, strict=false, locs=true)
+  guard doc.block is Blocks({ v: blocks, .. }) &&
+    blocks.to_array() is [Paragraph({ v: { inline, .. }, .. }), ..] else {
+    fail("expected leading paragraph")
+  }
+  guard inline is Inlines({ v: items, .. }) else {
+    fail("expected Inlines containing two footnote links")
+  }
+  let arr = items.to_array()
+  assert_eq(arr.length(), 2)
+  guard arr is [Link(first), Link(second)] else {
+    fail("expected two adjacent Link nodes")
+  }
+  assert_true(first.v.reference is Ref(Shortcut, { key: "^1", .. }, _))
+  assert_true(second.v.reference is Ref(Shortcut, { key: "^2", .. }, _))
+  assert_eq(first.meta.loc.first_ccode, 0)
+  assert_eq(first.meta.loc.last_ccode, 3)
+  assert_eq(second.meta.loc.first_ccode, 4)
+  assert_eq(second.meta.loc.last_ccode, 7)
+}
+
+///|
+test "strict mode preserves CommonMark full reference link for [^1][^2] (#194)" {
+  let src =
+    #|[^1][^2]
+    #|
+    #|[^1]: /one
+    #|[^2]: /two
+  let doc = @cmark.Doc::from_string(src, strict=true)
+  guard doc.block is Blocks({ v: blocks, .. }) &&
+    blocks.to_array() is [Paragraph({ v: { inline, .. }, .. }), ..] else {
+    fail("expected leading paragraph")
+  }
+  guard inline is Link({ v: link, .. }) else {
+    fail("expected single full reference link in strict mode")
+  }
+  assert_true(link.reference is Ref(Full, { key: "^2", .. }, _))
+  assert_true(link.text is Text({ v: "^1", .. }))
+}
