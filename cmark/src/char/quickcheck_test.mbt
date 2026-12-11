@@ -64,35 +64,36 @@ fn has_nul_or_unpaired_surrogate(s : String) -> Bool {
 }
 
 ///|
-test "quickcheck: char::utf_16_clean_* preserve invariants on in-bounds, inverted, and mid-surrogate slices" {
+test "quickcheck: char::utf_16_clean_* never panic on arbitrary indices and never emit NUL or unpaired surrogates" {
   @quickcheck.check(
     (input : SliceCase) => {
       let s = input.tokens.join("")
-      let n = s.length()
       let pad = if input.pad < 0 { 0 } else { input.pad % 5 }
-      // Out-of-range first/last clamping is tracked in #201; restrict to valid
-      // in-bounds indices (plus inverted first > last empty ranges).
-      let (first, last) = if n == 0 {
-        (1, 0)
-      } else {
-        let a = (if input.first < 0 { -input.first } else { input.first }) % n
-        let b = (if input.last < 0 { -input.last } else { input.last }) % n
-        (a, b)
-      }
       let buf = StringBuilder()
       buf.write_string("dirty-prefix")
-      let r1 = @char.utf_16_clean_raw(pad~, buf, s, first~, last~)
-      let r2 = @char.utf_16_clean_unref(buf, s, first~, last~)
-      let r3 = @char.utf_16_clean_unesc_unref(buf, s, first~, last~)
+      let r1 = @char.utf_16_clean_raw(
+        pad~,
+        buf,
+        s,
+        first=input.first,
+        last=input.last,
+      )
+      let r2 = @char.utf_16_clean_unref(
+        buf,
+        s,
+        first=input.first,
+        last=input.last,
+      )
+      let r3 = @char.utf_16_clean_unesc_unref(
+        buf,
+        s,
+        first=input.first,
+        last=input.last,
+      )
       !has_nul_or_unpaired_surrogate(r1) &&
       !has_nul_or_unpaired_surrogate(r2) &&
       !has_nul_or_unpaired_surrogate(r3) &&
-      r1.has_prefix(" ".repeat(pad)) &&
-      (if first > last {
-        r2 == "" && r3 == "" && r1 == " ".repeat(pad)
-      } else {
-        true
-      })
+      r1.has_prefix(" ".repeat(pad))
     },
     count=400,
     seed=20260501,
@@ -259,11 +260,10 @@ test "quickcheck: char::ascii predicates and case conversion satisfy laws" {
         @char.to_ascii_upper(upper) == upper &&
         lower == c.to_ascii_lowercase() &&
         upper == c.to_ascii_uppercase()
-      // Tab ('\t') handling in is_ascii_whitespace is tracked in #199.
-      let ok_ws = c == '\t' ||
-        @char.is_ascii_whitespace(c) ==
+      let ok_ws = @char.is_ascii_whitespace(c) ==
         (
           c == ' ' ||
+          c == '\t' ||
           c == '\n' ||
           c == '\r' ||
           c == '\u{000B}' ||

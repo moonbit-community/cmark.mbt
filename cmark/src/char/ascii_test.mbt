@@ -65,3 +65,13 @@ test "panic ascii_hexdigit_to_int non hex char" {
 test "panic ascii_digit_to_int with non-digit" {
   ignore(@char.ascii_digit_to_int('a'))
 }
+
+///|
+test "is_ascii_whitespace includes tab and standard ASCII whitespace (#199)" {
+  for c in [' ', '\t', '\n', '\r', '\u{000B}', '\u{000C}'] {
+    inspect(@char.is_ascii_whitespace(c), content="true")
+  }
+  for c in ['a', '0', '\u{0008}', '\u{000E}', '\u{00A0}'] {
+    inspect(@char.is_ascii_whitespace(c), content="false")
+  }
+}

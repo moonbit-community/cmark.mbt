@@ -143,18 +143,18 @@ pub fn utf_16_clean_raw(
     }
   }
 
+  let max = s.length() - 1
+  let last = @cmp.minimum(last, max)
+  let first = @cmp.maximum(first, 0)
   if first > last {
-    if pad == 0 {
+    if pad <= 0 {
       return ""
     }
     buf.reset()
     pad_it()
     return buf.to_string()
   }
-  let max = s.length() - 1
-  let last = @cmp.minimum(last, max)
-  let first = @cmp.maximum(first, 0)
-  if pad == 0 && is_clean(last, first) {
+  if pad <= 0 && is_clean(last, first) {
     return s[first:last + 1].to_owned()
   }
   buf.reset()
@@ -376,10 +376,10 @@ fn _utf_16_clean_unesc_unref(
     }
   }
 
-  guard first <= last else { return "" }
   let max = s.length() - 1
   let last = @cmp.minimum(last, max)
   let first = @cmp.maximum(first, 0)
+  guard first <= last else { return "" }
   for k = first {
     guard k <= last else {
       // The view boundary at last + 1 must not land on the trailing
