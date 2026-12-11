@@ -1145,8 +1145,58 @@ fn Parser::find_link_text_tokens(
 }
 
 ///|
-/// Tries to push a link definition to the `rev_toks` stack.
-/// If this function returns `Some((line_span, token, had_link))`, it means the stack has been modified.
+fn Parser::starts_with_footnote_marker(
+  self : Parser,
+  line : LineSpan,
+  start~ : CharCodePos,
+) -> Bool {
+  self.exts &&
+  start + 1 <= line.last &&
+  self.i[start] == '[' &&
+  self.i[start + 1] == '^'
+}
+
+///|
+fn Parser::is_footnote_ref(self : Parser, reference : ReferenceKind) -> Bool {
+  match reference {
+    Ref(_, _, def) => self.defs.get(def.key) is Some(FootnoteDef(_))
+    Inline(_) => false
+  }
+}
+
+///|
+/// Tries to parse a shortcut footnote reference `[^label]` spanning
+/// `[start ..= text_last]` when footnotes are enabled (`self.exts && !image`).
+/// Only modifies `rev_toks` when returning `Some(_)`.
+fn Parser::try_shortcut_footnote(
+  self : Parser,
+  rev_toks : Ref[RevTokens],
+  start_line : LineSpan,
+  start~ : CharCodePos,
+  text_last~ : CharCodePos,
+) -> (LineSpan, ReferenceKind, CharCodePos)? {
+  guard self.starts_with_footnote_marker(start_line, start~) else {
+    return None
+  }
+  let candidate_toks : Ref[RevTokens] = Ref(rev_toks.val.0.copy())
+  guard self.try_shortcut_reflink(
+      candidate_toks,
+      start_line,
+      image=false,
+      start~,
+    )
+    is Some((endline, reference, last)) &&
+    last == text_last &&
+    self.is_footnote_ref(reference) else {
+    return None
+  }
+  rev_toks.val = candidate_toks.val
+  Some((endline, reference, last))
+}
+
+///|
+/// Tries to push a link definition to the `start_rev_toks` stack.
+/// If this function returns `Some((line_span, token, had_link))`, it means `start_rev_toks` has been modified.
 fn Parser::try_link_def(
   self : Parser,
   start~ : CharCodePos,
@@ -1174,32 +1224,63 @@ fn Parser::try_link_def(
               image~,
               start~,
             )
-          Some(_) as v => v
-        }
-      '[' => {
-        let next1 = next + 1
-        if next1 <= line.last && self.i[next1] == ']' {
-          self.try_collapsed_reflink(start_rev_toks, start_line, image~, start~)
-        } else {
-          let r = self.try_full_reflink_remainder(
-            rev_toks,
-            line,
-            image~,
-            start=next,
-          )
-          match r {
-            None =>
-              self.try_shortcut_reflink(
-                start_rev_toks,
-                start_line,
-                image~,
-                start~,
-              )
-            Some(None) => None
-            Some(Some(_) as v) => v
+          Some(_) as v => {
+            start_rev_toks.val = rev_toks.val
+            v
           }
         }
-      }
+      '[' =>
+        if !image &&
+          self.try_shortcut_footnote(
+            start_rev_toks,
+            start_line,
+            start~,
+            text_last~,
+          )
+          is Some(v) {
+          Some(v)
+        } else {
+          let next1 = next + 1
+          if next1 <= line.last && self.i[next1] == ']' {
+            self.try_collapsed_reflink(
+              start_rev_toks,
+              start_line,
+              image~,
+              start~,
+            )
+          } else {
+            let r = self.try_full_reflink_remainder(
+              rev_toks,
+              line,
+              image~,
+              start=next,
+            )
+            match r {
+              None =>
+                self.try_shortcut_reflink(
+                  start_rev_toks,
+                  start_line,
+                  image~,
+                  start~,
+                )
+              Some(None) => None
+              Some(Some((_, reference, _)) as v) =>
+                if !image &&
+                  self.starts_with_footnote_marker(start_line, start~) &&
+                  self.is_footnote_ref(reference) {
+                  self.try_shortcut_reflink(
+                    start_rev_toks,
+                    start_line,
+                    image~,
+                    start~,
+                  )
+                } else {
+                  start_rev_toks.val = rev_toks.val
+                  v
+                }
+            }
+          }
+        }
       _ => self.try_shortcut_reflink(start_rev_toks, start_line, image~, start~)
     }
   }
@@ -1271,8 +1352,7 @@ fn Parser::try_link(
   if had_link && !image {
     return None
   }
-  self
-  .try_link_def(
+  self.try_link_def(
     start~,
     start_rev_toks~,
     start_line~,
@@ -1282,10 +1362,6 @@ fn Parser::try_link(
     image~,
     text,
   )
-  .map(fn(it) {
-    start_rev_toks.val = rev_toks.val
-    it
-  })
 }
 
 ///|
