@@ -88,3 +88,42 @@ test "list task status from marker with custom marker" {
   }
   @test.assert_eq(marker, '?')
 }
+
+///|
+test "Block::normalize preserves order, flattens nested Blocks, and is non-destructive (#195)" {
+  let doc = @cmark.Doc::from_string("first\n\nsecond\n")
+  let normalized = doc.block.normalize()
+  // Original block must not be emptied in place.
+  guard doc.block is Blocks({ v: orig_bs, .. }) else {
+    fail("expected Blocks in original doc")
+  }
+  @test.assert_eq(orig_bs.length() >= 2, true)
+  guard normalized is Blocks({ v: norm_bs, .. }) else {
+    fail("expected Blocks in normalized doc")
+  }
+  @test.assert_eq(norm_bs.length(), orig_bs.length())
+}
+
+///|
+test "CodeBlock::make_fence avoids premature closing fences (#198)" {
+  let code1 = @cmark.Seq::from_array([
+    @cmark.Node::new("`"),
+    @cmark.Node::new("```"),
+  ])
+  @test.assert_eq(@cmark.CodeBlock::new(code1).make_fence(), ('`', 4))
+  let code2 = @cmark.Seq::from_array([@cmark.Node::new("````")])
+  @test.assert_eq(@cmark.CodeBlock::new(code2).make_fence(), ('`', 5))
+  let code3 = @cmark.Seq::from_array([@cmark.Node::new("   ```")])
+  @test.assert_eq(@cmark.CodeBlock::new(code3).make_fence(), ('`', 4))
+  let code4 = @cmark.Seq::from_array([@cmark.Node::new("    ```")])
+  @test.assert_eq(@cmark.CodeBlock::new(code4).make_fence(), ('`', 3))
+}
+
+///|
+test "CodeBlock::language_of_info_string splits on tab (#199)" {
+  @test.assert_eq(@cmark.CodeBlock::language_of_info_string("\t"), None)
+  @test.assert_eq(
+    @cmark.CodeBlock::language_of_info_string("moonbit\tmeta"),
+    Some(("moonbit", "meta")),
+  )
+}

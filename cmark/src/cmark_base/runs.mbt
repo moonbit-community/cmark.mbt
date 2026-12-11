@@ -208,10 +208,15 @@ pub fn first_non_escaped_char(
   last~ : CharCodePos,
   start~ : CharCodePos,
 ) -> CharCodePos {
-  for k = start; ; k = k + 1 {
-    if k > last ||
-      (s[k] == c.to_int().to_uint16() && (k == start || s[k - 1] != '\\')) {
+  let target = c.to_int().to_uint16()
+  for k = start, prev_bslash = false {
+    if k > last {
       break k
     }
+    let sk = s[k]
+    if sk == target && !prev_bslash {
+      break k
+    }
+    continue k + 1, sk == '\\' && !prev_bslash
   }
 }

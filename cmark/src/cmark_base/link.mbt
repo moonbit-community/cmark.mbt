@@ -145,16 +145,16 @@ pub fn[A] link_label(
   for line = line, prev = '\u{0}', start = start, count = 0, k = start {
     if k > line.last {
       guard next_line(lines) is Some(newline) else { break None }
-      if newline.first == newline.last {
+      if newline.first > newline.last {
+        break None
+      }
+      let next_start = first_non_blank_in_span(s, newline)
+      if next_start > newline.last {
         break None
       }
       push_span(line~, start, line.last, acc)
-      let start = first_non_blank_in_span(s, newline)
-      if !b.is_empty() {
-        b.write_char(' ')
-      }
-      let prev = '\u{0}'
-      continue newline, prev, start, count, start
+      let next_count = count + 1 + (next_start - newline.first)
+      continue newline, ' ', next_start, next_count, next_start
     }
     if count > 999 {
       break None

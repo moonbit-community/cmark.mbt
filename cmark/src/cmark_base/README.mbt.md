@@ -22,10 +22,10 @@ test "text location handling" {
     content=(
       #|{
       #|  file: "test.md",
-      #|  first_ccode: 1,
-      #|  last_ccode: -1,
+      #|  first_ccode: 11,
+      #|  last_ccode: 10,
       #|  first_line: LinePos(1, 10),
-      #|  last_line: LinePos(-1, -1),
+      #|  last_line: LinePos(1, 10),
       #|}
     ),
   )

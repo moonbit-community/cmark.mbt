@@ -753,3 +753,246 @@ test "quickcheck: Mapper-deleted documents still render cleanly in HTML and XHTM
     seed=20260546,
   )
 }
+
+///|
+fn check_block_normalized(block : @cmark.Block) -> Bool {
+  match block {
+    Blocks({ v: bs, .. }) => {
+      let arr = bs.to_array()
+      if arr.length() == 1 {
+        return false
+      }
+      for child in arr {
+        if child is @cmark.Block::Blocks(_) || !check_block_normalized(child) {
+          return false
+        }
+      }
+      true
+    }
+    BlockQuote({ v, .. }) => check_block_normalized(v.block)
+    List({ v, .. }) =>
+      v.items.iter().all(item => check_block_normalized(item.v.block))
+    ExtFootnoteDefinition({ v, .. }) => check_block_normalized(v.block)
+    _ => true
+  }
+}
+
+///|
+fn check_inline_normalized(inline : @cmark.Inline) -> Bool {
+  match inline {
+    Inlines({ v: is_, .. }) => {
+      let arr = is_.to_array()
+      if arr.length() == 1 {
+        return false
+      }
+      let mut prev_text = false
+      for child in arr {
+        if child is @cmark.Inline::Inlines(_) || !check_inline_normalized(child) {
+          return false
+        }
+        let is_text = child is @cmark.Inline::Text(_)
+        if prev_text && is_text {
+          return false
+        }
+        prev_text = is_text
+      }
+      true
+    }
+    Image({ v, .. }) | Link({ v, .. }) => check_inline_normalized(v.text)
+    Emphasis({ v, .. }) | StrongEmphasis({ v, .. }) =>
+      check_inline_normalized(v.inline)
+    ExtStrikethrough({ v, .. }) => check_inline_normalized(v.0)
+    _ => true
+  }
+}
+
+///|
+test "quickcheck: Block::normalize preserves rendered HTML, is non-destructive, and satisfies invariants" {
+  @quickcheck.check(
+    (md : MarkdownDoc) => {
+      let src = md.to_source()
+      let doc = @cmark.Doc::from_string(
+        src,
+        strict=false,
+        locs=true,
+        cjk_friendly=true,
+        math_delimiters=Both,
+      )
+      let baseline = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      let normalized_block = doc.block.normalize()
+      // Original doc must not be mutated in place.
+      let after_baseline = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      let normalized = @cmark.Doc::new(
+        nl=doc.nl,
+        defs=doc.defs,
+        normalized_block,
+      )
+      let normalized_html = @cmark_html.from_doc(safe=true, normalized) catch {
+        _ => return false
+      }
+      let normalized_twice = @cmark.Doc::new(
+        nl=doc.nl,
+        defs=doc.defs,
+        normalized.block.normalize(),
+      )
+      let normalized_twice_html = @cmark_html.from_doc(
+        safe=true,
+        normalized_twice,
+      ) catch {
+        _ => return false
+      }
+      baseline == after_baseline &&
+      baseline == normalized_html &&
+      normalized_html == normalized_twice_html &&
+      check_block_normalized(normalized_block)
+    },
+    count=200,
+    seed=20260417,
+  )
+}
+
+///|
+test "quickcheck: Inline::normalize preserves rendered HTML and satisfies invariants" {
+  @quickcheck.check(
+    (md : MarkdownDoc) => {
+      let src = md.to_source()
+      let doc = @cmark.Doc::from_string(
+        src,
+        strict=false,
+        locs=true,
+        cjk_friendly=true,
+        math_delimiters=Both,
+      )
+      let baseline = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      let normalize_mapper = @cmark.Mapper::new(inline=(_, inline) => {
+        Map(Some(inline.normalize()))
+      })
+      let mapped = normalize_mapper.map_doc(doc)
+      let mapped_html = @cmark_html.from_doc(safe=true, mapped) catch {
+        _ => return false
+      }
+      let folder : @cmark.Folder[Bool] = @cmark.Folder::new(inline=(
+        _,
+        ok,
+        inline,
+      ) => {
+        if !ok || !check_inline_normalized(inline) {
+          return Fold(false)
+        }
+        Default
+      })
+      let all_norm = folder.fold_doc(true, mapped) catch { _ => false }
+      baseline == mapped_html && all_norm
+    },
+    count=200,
+    seed=20260418,
+  )
+}
+
+///|
+test "quickcheck: every rendered footnote link has a matching rendered footnote definition" {
+  @quickcheck.check(
+    (input : FootnoteStressDoc) => {
+      let src = input.tokens.join("")
+      let doc = @cmark.Doc::from_string(src, strict=false)
+      let html = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      // Every href="#fn-..." emitted in the HTML must have a matching <li id="fn-...">
+      let n = html.length()
+      let mut i = 0
+      while i < n {
+        if html.clamped_view(start=i).has_prefix("href=\"#fn-") {
+          let id_start = i + 7 // points to "fn-..."
+          let mut j = id_start
+          while j < n && html[j] != '"' {
+            j += 1
+          }
+          let fn_id = html[id_start:j].to_owned()
+          if !html.contains("<li id=\"\{fn_id}\">") {
+            return false
+          }
+          i = j + 1
+        } else {
+          i += 1
+        }
+      }
+      true
+    },
+    count=300,
+    seed=20260547,
+  )
+}
+
+///|
+test "quickcheck: heading BlockHeadingId values are safely escaped in safe=true HTML" {
+  @quickcheck.check(
+    (raw_id : String) => {
+      let heading = @cmark.BlockHeading::new(
+        level=2,
+        id=Some(Id(raw_id)),
+        @cmark.Inline::Text(@cmark.Node::new("Title")),
+      )
+      let doc = @cmark.Doc::new(
+        @cmark.Block::Heading(@cmark.Node::new(heading)),
+      )
+      let html = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      // Output must start with <h2 id=" and never contain an unescaped <script or broken quotes
+      let prefix = "<h2 id=\""
+      guard html.has_prefix(prefix) else { return false }
+      let rest = html[prefix.length():].to_owned()
+      guard rest.find("\"><a class=\"anchor\" aria-hidden=\"true\" href=\"#")
+        is Some(id_end) else {
+        return false
+      }
+      let emitted_id = rest[:id_end].to_owned()
+      !emitted_id.contains("\"") &&
+      !emitted_id.contains("<") &&
+      !emitted_id.contains(">") &&
+      !html.to_lower().contains("<script")
+    },
+    count=250,
+    seed=20260548,
+  )
+}
+
+///|
+test "quickcheck: autolink respects safe=false vs safe=true consistently" {
+  @quickcheck.check(
+    (suffix : String) => {
+      let clean = suffix
+        .replace_all(old=" ", new="")
+        .replace_all(old="\t", new="")
+        .replace_all(old="\r", new="")
+        .replace_all(old="\n", new="")
+        .replace_all(old="<", new="")
+        .replace_all(old=">", new="")
+        .replace_all(old="\u{0000}", new="")
+      let safe_url = "javascript:" + clean
+      let md = "<\{safe_url}>"
+      let doc = @cmark.Doc::from_string(md, strict=true)
+      // Only check cases that actually parsed as an Autolink
+      guard doc.block is Paragraph({ v: { inline: Autolink(_), .. }, .. }) else {
+        return true
+      }
+      let html_safe = @cmark_html.from_doc(safe=true, doc) catch {
+        _ => return false
+      }
+      let html_unsafe = @cmark_html.from_doc(safe=false, doc) catch {
+        _ => return false
+      }
+      html_safe.contains("<a href=\"\">") &&
+      html_unsafe.contains("<a href=\"javascript:")
+    },
+    count=200,
+    seed=20260549,
+  )
+}

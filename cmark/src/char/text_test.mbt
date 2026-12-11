@@ -602,3 +602,24 @@ test "utf_16_clean_unref preserves the span boundary on a cut pair" {
   let lone = string_of_code_units(['a'.to_int(), 0xDC00])
   inspect(@char.utf_16_clean_unref(buf, lone, first=0, last=1), content="a�")
 }
+
+///|
+test "utf_16_clean_* clamp out-of-range first and last safely (#201)" {
+  let buf = StringBuilder()
+  inspect(@char.utf_16_clean_raw(buf, "abc", first=-3, last=-2), content="")
+  inspect(
+    @char.utf_16_clean_raw(pad=2, buf, "abc", first=-3, last=-2),
+    content="  ",
+  )
+  inspect(@char.utf_16_clean_raw(buf, "abc", first=5, last=10), content="")
+  inspect(@char.utf_16_clean_unref(buf, "abc", first=-3, last=-2), content="")
+  inspect(@char.utf_16_clean_unref(buf, "abc", first=5, last=10), content="")
+  inspect(
+    @char.utf_16_clean_unesc_unref(buf, "abc", first=-3, last=-2),
+    content="",
+  )
+  inspect(
+    @char.utf_16_clean_unesc_unref(buf, "abc", first=5, last=10),
+    content="",
+  )
+}

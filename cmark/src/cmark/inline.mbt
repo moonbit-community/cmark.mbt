@@ -94,32 +94,35 @@ pub fn Inline::normalize(self : Inline) -> Inline {
       StrongEmphasis({ v: { ..raw, inline: raw.inline.normalize(), }, meta, })
     ExtStrikethrough({ v: raw, meta, }) =>
       ExtStrikethrough({ v: raw.0.normalize(), meta, })
-    Inlines({ v: Seq([i]), .. }) => i
-    Inlines({ v: Seq([i, .. is_]), meta, }) => {
-      let acc = [i.normalize()]
-      let is_ = Array::from_iter(is_.iter())
-      for ;; {
-        guard is_.pop() is Some(curr) else { break }
-        match curr {
-          Inlines({ v: is1, .. }) =>
-            for i1 in is1.0.rev() {
-              is_.push(i1)
-            }
-          Text({ v: t1, meta: meta1, }) as i1 =>
+    Inlines({ v: Seq(is_), meta, }) => {
+      fn push_inline(acc : Array[Inline], item : Inline) -> Unit {
+        match item {
+          Text({ v: t1, meta: meta1, }) =>
             match acc {
               [.., Text({ v: t, meta, })] =>
                 acc[acc.length() - 1] = Text({
                   v: t + t1,
                   meta: { ..meta, loc: meta.loc.span(meta1.loc), },
                 })
-              _ => acc.push(i1.normalize())
+              _ => acc.push(item)
             }
-          i => acc.push(i.normalize())
+          _ => acc.push(item)
+        }
+      }
+
+      let acc = []
+      for item in is_ {
+        match item.normalize() {
+          Inlines({ v: Seq(inner), .. }) =>
+            for sub in inner {
+              push_inline(acc, sub)
+            }
+          other => push_inline(acc, other)
         }
       }
       match acc {
         [i] => i
-        is_ => Inlines({ v: is_, meta, })
+        is_ => Inlines({ v: Seq(is_), meta, })
       }
     }
   }
@@ -333,6 +336,9 @@ fn InlineCodeSpan::min_backticks(
 ) -> Count {
   let mut min = min
   for c in counts {
+    if c < min {
+      continue
+    }
     guard min == c else { return min }
     min = c + 1
   }
@@ -354,16 +360,17 @@ pub fn InlineCodeSpan::from_string(
   if s.is_empty() {
     return { backticks: 1, code_layout: [Tight::empty(meta~)], }
   }
-  // This finds out the needed backtick count, whether spaces are needed,
-  // and treats blanks after newline as layout 
+  // Scan backtick runs and split on newlines (blanks after newlines become
+  // layout) on the original string, then pad outer spaces iff required by
+  // CommonMark §6.1.
   let max = s.length() - 1
-  let need_sp = s is (['`', ..] | [.., '`'])
-  let s = if need_sp { " \{s} " } else { s }
   let bt_counts = @sorted_set.SortedSet([])
   let acc = []
   let code_layout = for btc = 0, start = 0, k = 0 {
     if k > max {
-      // assert (btc = 0) because of [need_sp]
+      if btc > 0 {
+        bt_counts.insert(btc)
+      }
       let layout = if acc.is_empty() {
         [{ blanks: "", node: { v: s, meta, }, }]
       } else {
@@ -387,6 +394,22 @@ pub fn InlineCodeSpan::from_string(
       k + 1
     }
     continue 0, start, start
+  }
+  let joined = code_layout.iter().map(Tight::to_string).to_array().join(" ")
+  let need_sp = joined is (['`', ..] | [.., '`']) ||
+    (joined is [' ', .. mid, ' '] && !mid.iter().all(fn(c) { c == ' ' }))
+  if need_sp {
+    let first = code_layout[0]
+    code_layout[0] = {
+      ..first,
+      node: { ..first.node, v: " " + first.node.v, },
+    }
+    let last_idx = code_layout.length() - 1
+    let last = code_layout[last_idx]
+    code_layout[last_idx] = {
+      ..last,
+      node: { ..last.node, v: last.node.v + " ", },
+    }
   }
   { code_layout, backticks: InlineCodeSpan::min_backticks(min=1, bt_counts), }
 }

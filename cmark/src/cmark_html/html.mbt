@@ -397,7 +397,7 @@ fn block_lines(c : Context, ls : Array[@cmark.StringNode]) -> Unit {
 fn autolink(c : Context, a : @cmark.InlineAutolink) -> Unit {
   let pre = if a.is_email { "mailto:" } else { "" }
   let url = pre + a.link.v
-  let url = if @cmark.InlineLink::is_unsafe(url) { "" } else { url }
+  let url = if safe(c) && @cmark.InlineLink::is_unsafe(url) { "" } else { url }
   c.b.write_string("<a href=\"")
   pct_encoded_string(c, url)
   c.b.write_string("\">")
@@ -669,9 +669,9 @@ fn heading(
     Some(Auto(id) | Id(id)) => {
       let id = uid(c, id)
       c.b.write_string(" id=\"")
-      c.b.write_string(id)
+      html_escaped_string(c, id)
       c.b.write_string("\"><a class=\"anchor\" aria-hidden=\"true\" href=\"#")
-      c.b.write_string(id)
+      pct_encoded_string(c, id)
       c.b.write_string("\"></a>")
     }
   }
@@ -1002,17 +1002,48 @@ fn xhtml_inline(c : Context, i : @cmark.Inline) -> Bool raise {
 
 ///|
 fn footnotes(c : Context, fs : Map[LabelKey, HtmlRenderFootnote]) -> Unit raise {
-  let fs = fs.values().to_array()
-  fs.sort()
+  // Phase 1: render every transitively referenced footnote body once into its
+  // own buffer so nested footnotes are discovered and all backlink counts
+  // finalize before emitting endnotes (guaranteed to terminate on cycles).
+  let bodies : Map[LabelKey, String] = Map([])
+  for ;; {
+    let pending : Array[(LabelKey, HtmlRenderFootnote)] = []
+    for k, f in fs {
+      if !bodies.contains(k) {
+        pending.push((k, f))
+      }
+    }
+    if pending.is_empty() {
+      break
+    }
+    pending.sort_by(fn(a, b) { Compare::compare(a.1, b.1) })
+    for pair in pending {
+      let (k, f) = pair
+      let buf = StringBuilder()
+      let child_ctx : Context = { ..c, b: buf, }
+      child_ctx.block(f.footnote.block)
+      c.state = child_ctx.state
+      bodies[k] = buf.to_string()
+    }
+  }
+  // Phase 2: emit all rendered footnotes in deterministic order with final
+  // backlink counts.
+  let entries : Array[(LabelKey, HtmlRenderFootnote)] = []
+  for k, f in fs {
+    entries.push((k, f))
+  }
+  entries.sort_by(fn(a, b) { Compare::compare(a.1, b.1) })
   c.b.write_string("<section role=\"doc-endnotes\"><ol>\n")
-  for f in fs {
-    let { id, footnote, .. } = f
+  for pair in entries {
+    let (k, f) = pair
+    let { id, count: refc, .. } = f
     c.b.write_string("<li id=\"")
     html_escaped_string(c, id)
     c.b.write_string("\">\n")
-    c.block(footnote.block)
+    if bodies.get(k) is Some(body) {
+      c.b.write_string(body)
+    }
     c.b.write_string("<span>")
-    let { count: refc, .. } = f
     for r in 1..<=refc {
       c.b.write_string("<a href=\"#")
       pct_encoded_string(c, footnote_ref_id(id, r))

@@ -17,7 +17,7 @@ pub fn is_ascii_blank(c : Char) -> Bool {
 
 ///|
 pub fn is_ascii_whitespace(c : Char) -> Bool {
-  c is (' ' | '\u{A}'..<='\u{D}')
+  c is (' ' | '\u{9}'..<='\u{D}')
 }
 
 ///|
