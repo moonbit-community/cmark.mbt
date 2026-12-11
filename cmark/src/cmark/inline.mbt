@@ -360,21 +360,17 @@ pub fn InlineCodeSpan::from_string(
   if s.is_empty() {
     return { backticks: 1, code_layout: [Tight::empty(meta~)], }
   }
-  // This finds out the needed backtick count, whether spaces are needed,
-  // and treats blanks after newline as layout
-  let is_sp_or_nl = fn(c : Char) { c is (' ' | '\n' | '\r') }
-  let need_sp = s is (['`', ..] | [.., '`']) ||
-    (
-      s is [' ' | '\n' | '\r', .. mid, ' ' | '\n' | '\r'] &&
-      !mid.iter().all(is_sp_or_nl)
-    )
-  let s = if need_sp { " \{s} " } else { s }
+  // Scan backtick runs and split on newlines (blanks after newlines become
+  // layout) on the original string, then pad outer spaces iff required by
+  // CommonMark §6.1.
   let max = s.length() - 1
   let bt_counts = @sorted_set.SortedSet([])
   let acc = []
   let code_layout = for btc = 0, start = 0, k = 0 {
     if k > max {
-      // assert (btc = 0) because of [need_sp]
+      if btc > 0 {
+        bt_counts.insert(btc)
+      }
       let layout = if acc.is_empty() {
         [{ blanks: "", node: { v: s, meta, }, }]
       } else {
@@ -398,6 +394,22 @@ pub fn InlineCodeSpan::from_string(
       k + 1
     }
     continue 0, start, start
+  }
+  let joined = code_layout.iter().map(Tight::to_string).to_array().join(" ")
+  let need_sp = joined is (['`', ..] | [.., '`']) ||
+    (joined is [' ', .. mid, ' '] && !mid.iter().all(fn(c) { c == ' ' }))
+  if need_sp {
+    let first = code_layout[0]
+    code_layout[0] = {
+      ..first,
+      node: { ..first.node, v: " " + first.node.v, },
+    }
+    let last_idx = code_layout.length() - 1
+    let last = code_layout[last_idx]
+    code_layout[last_idx] = {
+      ..last,
+      node: { ..last.node, v: last.node.v + " ", },
+    }
   }
   { code_layout, backticks: InlineCodeSpan::min_backticks(min=1, bt_counts), }
 }

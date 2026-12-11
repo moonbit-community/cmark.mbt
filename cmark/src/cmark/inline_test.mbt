@@ -824,4 +824,15 @@ test "InlineCodeSpan::from_string handles single backtick, outer spaces, and new
   let multiline_bt = @cmark.InlineCodeSpan::from_string("`a\nb")
   debug_inspect(multiline_bt.backticks, content="2")
   debug_inspect(multiline_bt.code(), content="\"`a b\"")
+  // Synthetic trailing padding space must not be swallowed into Tight.blanks
+  // when the input ends with a newline.
+  let bt_nl = @cmark.InlineCodeSpan::from_string("`\n")
+  debug_inspect(bt_nl.backticks, content="2")
+  debug_inspect(bt_nl.code(), content="\"` \"")
+  let sp_nl = @cmark.InlineCodeSpan::from_string(" a\n")
+  debug_inspect(sp_nl.backticks, content="1")
+  debug_inspect(sp_nl.code(), content="\" a \"")
+  let tab_nl = @cmark.InlineCodeSpan::from_string("\n\t\n")
+  debug_inspect(tab_nl.backticks, content="1")
+  debug_inspect(tab_nl.code(), content="\"  \"")
 }

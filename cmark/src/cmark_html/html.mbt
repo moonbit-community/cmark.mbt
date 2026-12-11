@@ -1022,6 +1022,7 @@ fn footnotes(c : Context, fs : Map[LabelKey, HtmlRenderFootnote]) -> Unit raise 
       let buf = StringBuilder()
       let child_ctx : Context = { ..c, b: buf, }
       child_ctx.block(f.footnote.block)
+      c.state = child_ctx.state
       bodies[k] = buf.to_string()
     }
   }

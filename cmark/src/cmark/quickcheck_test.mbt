@@ -539,3 +539,75 @@ test "quickcheck: CodeBlock::make_fence produces a fence that round-trips every 
     seed=20260536,
   )
 }
+
+///|
+let multiline_code_fragments : Array[String] = [
+  "a", "foo", " ", "  ", "\t", "`", "``", "\n", "\r\n", "\r", "中文", "🚀",
+]
+
+///|
+#derive(Debug, Shrink)
+struct MultilineCodeSpanInput {
+  tokens : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for MultilineCodeSpanInput with fn arbitrary(
+  size,
+  rs,
+) {
+  let max_len = if size < 1 { 1 } else if size > 10 { 10 } else { size }
+  let len = rs
+    .next_uint(limit=(max_len + 1).reinterpret_as_uint())
+    .reinterpret_as_int()
+  let tokens : Array[String] = []
+  let pool = multiline_code_fragments.length().reinterpret_as_uint()
+  for _ in 0..<len {
+    tokens.push(
+      multiline_code_fragments[rs.next_uint(limit=pool).reinterpret_as_int()],
+    )
+  }
+  { tokens, }
+}
+
+///|
+test "quickcheck: InlineCodeSpan::from_string handles multiline inputs with newlines and backticks" {
+  @quickcheck.check(
+    (input : MultilineCodeSpanInput) => {
+      let s = input.tokens.join("").replace_all(old="\u{0000}", new="")
+      if s.is_empty() {
+        return true
+      }
+      // Compute expected code(): split on CRLF/LF/CR, strip leading spaces/tabs
+      // on continuation lines (documented layout behavior), join lines with " ".
+      let norm_nl = s
+        .replace_all(old="\r\n", new="\n")
+        .replace_all(old="\r", new="\n")
+      let parts = norm_nl.split("\n").map(v => v.to_owned()).to_array()
+      let cleaned : Array[String] = []
+      for i, part in parts {
+        if i == 0 {
+          cleaned.push(part)
+        } else {
+          let mut j = 0
+          while j < part.length() && (part[j] == ' ' || part[j] == '\t') {
+            j += 1
+          }
+          cleaned.push(part[j:].to_owned())
+        }
+      }
+      let expected = cleaned.join(" ")
+      let cs = @cmark.InlineCodeSpan::from_string(s)
+      guard cs.code() == expected else { return false }
+      let md = render_code_span_markdown(cs)
+      let doc = @cmark.Doc::from_string(md, strict=true)
+      match doc.block {
+        Paragraph({ v: { inline: CodeSpan({ v: parsed, .. }), .. }, .. }) =>
+          parsed.code() == expected
+        _ => false
+      }
+    },
+    count=300,
+    seed=20260537,
+  )
+}
