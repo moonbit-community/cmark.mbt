@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796734356418,
+  "lastUpdate": 1796953895551,
   "repoUrl": "https://github.com/moonbit-community/cmark.mbt",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -17280,6 +17280,78 @@ window.BENCHMARK_DATA = {
             "value": 0.5987355421055249,
             "unit": "ops/sec",
             "extra": "5 samples; std dev 4.001401843589856%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "me@lampese.com",
+            "name": "东灯",
+            "username": "Lampese"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ac8f088adf1904d7a723a2ff2015859dd15be68b",
+          "message": "fix: resolve 12 CommonMark/cmarkit bugs discovered by QuickCheck (#209)\n\n* fix(char): include tab in is_ascii_whitespace and clamp slice bounds before empty check (#199, #201)\n\n* fix(cmark_base): fix TextLoc::after, multiline link_label, and first_non_escaped_char parity (#202, #203, #204)\n\n* fix(cmark): fix Block/Inline::normalize, InlineCodeSpan::from_string, and CodeBlock::make_fence (#112, #195, #196, #197, #198)\n\n* fix(cmark_html): fix autolink safe mode, transitive footnotes, and heading ID escaping (#205, #206, #207)\n\n* fix(cmark,cmark_html): harden InlineCodeSpan multiline padding and sync child context state",
+          "timestamp": "2026-12-11T09:49:34+08:00",
+          "tree_id": "be4064cb33855782a39a8f27f24ba25df188c19e",
+          "url": "https://github.com/moonbit-community/cmark.mbt/commit/ac8f088adf1904d7a723a2ff2015859dd15be68b"
+        },
+        "date": 1796953894936,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "cmarkJS(spec * 100)",
+            "value": 0.7198591487976591,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 8.858140565214356%"
+          },
+          {
+            "name": "cmarkJS(spec * 200)",
+            "value": 0.384158716963048,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 9.585028939303806%"
+          },
+          {
+            "name": "cmarkWASM1(spec * 100)",
+            "value": 0.7740128809730118,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 2.2080294298243555%"
+          },
+          {
+            "name": "cmarkWASM1(spec * 200)",
+            "value": 0.3897141350418221,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 1.4965306435350758%"
+          },
+          {
+            "name": "cmarkWASM(spec * 100)",
+            "value": 0.9099844348523755,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 3.302818701851989%"
+          },
+          {
+            "name": "cmarkWASM(spec * 200)",
+            "value": 0.41572540152764237,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 5.3239136203653326%"
+          },
+          {
+            "name": "cmarkNative(spec * 100)",
+            "value": 1.2151343186825767,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 0.523972734977364%"
+          },
+          {
+            "name": "cmarkNative(spec * 200)",
+            "value": 0.612587822121649,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 1.7390261359339572%"
           }
         ]
       }
