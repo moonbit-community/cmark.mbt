@@ -58,19 +58,20 @@ pub fn Block::normalize(self : Block) -> Block {
   match self {
     BlockQuote(bl) => BlockQuote(bl.map(BlockQuote::normalize_block))
     List(bl) => List(bl.map(BlockList::normalize_items))
-    Blocks({ v: Seq([.., _] as bs), meta, }) => {
-      let mut bs = bs
-      let acc = [bs.pop().unwrap().normalize()]
-      for ;; {
-        match bs.pop() {
-          Some(Blocks({ v: bs1, .. })) => bs += bs1.0
-          Some(b) => acc.push(b.normalize())
-          None => break
+    Blocks({ v: Seq(bs), meta, }) => {
+      let acc = []
+      for b in bs {
+        match b.normalize() {
+          Blocks({ v: Seq(bs1), .. }) =>
+            for b1 in bs1 {
+              acc.push(b1)
+            }
+          b1 => acc.push(b1)
         }
       }
       match acc {
         [b] => b
-        _ => Blocks({ v: bs, meta, })
+        _ => Blocks({ v: Seq(acc), meta, })
       }
     }
     ExtFootnoteDefinition(bl) =>
@@ -206,19 +207,26 @@ pub fn CodeBlock::make_fence(self : CodeBlock) -> (Char, Count) {
   } else {
     '`'
   }
-  let counts = @sorted_set.SortedSet([])
+  let ch_u16 = ch.to_int().to_uint16()
+  let mut max_run = 0
   for n in self.code {
     let c = n.v
-    let mut k = 0
-    while k < c.length() && c[k] == ch.to_int().to_uint16() {
-      // TODO(upstream): provide UInt16 ~ Char comparison
+    let len = c.length()
+    // CommonMark §4.5: closing fences may be preceded by 0..=3 spaces.
+    let mut indent = 0
+    while indent < len && indent < 3 && c[indent] == ' ' {
+      indent += 1
+    }
+    let mut k = indent
+    while k < len && c[k] == ch_u16 {
       k += 1
     }
-    if k != 0 {
-      counts.insert(k)
+    let run = k - indent
+    if run > max_run {
+      max_run = run
     }
   }
-  (ch, InlineCodeSpan::min_backticks(min=3, counts))
+  (ch, if max_run >= 3 { max_run + 1 } else { 3 })
 }
 
 ///|

@@ -780,3 +780,48 @@ test "Inline::normalize with singleton list" {
     ),
   )
 }
+
+///|
+test "Inline::normalize preserves order and normalizes singleton Inlines (#196)" {
+  let doc = @cmark.Doc::from_string("a\n1")
+  guard doc.block is Paragraph({ v: { inline, .. }, .. }) else {
+    fail("expected paragraph")
+  }
+  let normalized = inline.normalize()
+  guard normalized is Inlines({ v: items, .. }) else {
+    fail("expected Inlines")
+  }
+  let arr = items.to_array()
+  debug_inspect(arr.length(), content="3")
+  guard arr is [Text({ v: "a", .. }), Break(_), Text({ v: "1", .. })] else {
+    fail("inline order must be preserved")
+  }
+  // Singleton Inlines must recursively normalize its child.
+  let inner = @cmark.Inline::Inlines(
+    @cmark.Node::new(
+      @cmark.Seq::from_array([
+        @cmark.Inline::Text(@cmark.Node::new("x")),
+        @cmark.Inline::Text(@cmark.Node::new("y")),
+      ]),
+    ),
+  )
+  let singleton = @cmark.Inline::Inlines(
+    @cmark.Node::new(@cmark.Seq::from_array([inner])),
+  )
+  guard singleton.normalize() is Text({ v: "xy", .. }) else {
+    fail("singleton Inlines must recursively normalize")
+  }
+}
+
+///|
+test "InlineCodeSpan::from_string handles single backtick, outer spaces, and newlines (#197)" {
+  let single_bt = @cmark.InlineCodeSpan::from_string("`")
+  debug_inspect(single_bt.backticks, content="2")
+  debug_inspect(single_bt.code(), content="\"`\"")
+  let spaced = @cmark.InlineCodeSpan::from_string(" a ")
+  debug_inspect(spaced.backticks, content="1")
+  debug_inspect(spaced.code(), content="\" a \"")
+  let multiline_bt = @cmark.InlineCodeSpan::from_string("`a\nb")
+  debug_inspect(multiline_bt.backticks, content="2")
+  debug_inspect(multiline_bt.code(), content="\"`a b\"")
+}

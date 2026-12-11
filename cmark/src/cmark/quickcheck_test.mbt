@@ -1,7 +1,7 @@
 ///|
 let info_string_fragments : Array[String] = [
-  "", " ", "  ", "\n", "moonbit", "js", "c++", "a=1", "title=\"x\"", "中文", "🚀",
-  "👨‍👩‍👧", "\u{0000}", "`", "~",
+  "", " ", "  ", "\t", "\n", "moonbit", "js", "c++", "a=1", "title=\"x\"", "中文",
+  "🚀", "👨‍👩‍👧", "\u{0000}", "`", "~",
 ]
 
 ///|
@@ -30,23 +30,26 @@ impl @quickcheck.Arbitrary for InfoStringInput with fn arbitrary(size, rs) {
 }
 
 ///|
-fn is_ascii_whitespace_no_tab(c : Char) -> Bool {
-  // Tab ('\t') is currently not treated as ASCII whitespace; tracked in #199.
-  c == ' ' || c == '\n' || c == '\r' || c == '\u{000B}' || c == '\u{000C}'
+fn is_ascii_whitespace(c : Char) -> Bool {
+  c == ' ' ||
+  c == '\t' ||
+  c == '\n' ||
+  c == '\r' ||
+  c == '\u{000B}' ||
+  c == '\u{000C}'
 }
 
 ///|
 test "quickcheck: CodeBlock::language_of_info_string splits cleanly without panicking" {
   @quickcheck.check(
     (input : InfoStringInput) => {
-      let raw = input.tokens.join("").replace_all(old="\t", new=" ")
+      let raw = input.tokens.join("")
       match @cmark.CodeBlock::language_of_info_string(raw) {
-        None =>
-          raw.is_empty() || is_ascii_whitespace_no_tab(raw.get_char(0).unwrap())
+        None => raw.is_empty() || is_ascii_whitespace(raw.get_char(0).unwrap())
         Some((lang, rem)) => {
           guard !lang.is_empty() else { return false }
           for ch in lang {
-            if is_ascii_whitespace_no_tab(ch) || ch == '\u{0000}' {
+            if is_ascii_whitespace(ch) || ch == '\u{0000}' {
               return false
             }
           }
@@ -384,5 +387,155 @@ test "quickcheck: Doc::from_string with custom LabelResolverFn never panics" {
     },
     count=200,
     seed=20260534,
+  )
+}
+
+///|
+let code_span_fragments : Array[String] = [
+  "a", "foo", " ", "  ", "   ", "`", "``", "```", "a`b", " a ", "`a`", "中文",
+  "🚀",
+]
+
+///|
+#derive(Debug, Shrink)
+struct CodeSpanInput {
+  tokens : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for CodeSpanInput with fn arbitrary(size, rs) {
+  let max_len = if size < 1 { 1 } else if size > 10 { 10 } else { size }
+  let len = rs
+    .next_uint(limit=(max_len + 1).reinterpret_as_uint())
+    .reinterpret_as_int()
+  let tokens : Array[String] = []
+  let pool = code_span_fragments.length().reinterpret_as_uint()
+  for _ in 0..<len {
+    tokens.push(
+      code_span_fragments[rs.next_uint(limit=pool).reinterpret_as_int()],
+    )
+  }
+  { tokens, }
+}
+
+///|
+fn render_code_span_markdown(cs : @cmark.InlineCodeSpan) -> String {
+  let delim = "`".repeat(cs.backticks.to_int())
+  let body = cs.code_layout
+    .iter()
+    .map(fn(t) { t.to_string() })
+    .to_array()
+    .join(" ")
+  "\{delim}\{body}\{delim}"
+}
+
+///|
+test "quickcheck: InlineCodeSpan::from_string round-trips code() and reparses as a single CodeSpan" {
+  @quickcheck.check(
+    (input : CodeSpanInput) => {
+      let s = input.tokens
+        .join("")
+        .replace_all(old="\r", new="")
+        .replace_all(old="\n", new="")
+        .replace_all(old="\u{0000}", new="")
+      if s.is_empty() {
+        return true
+      }
+      let cs = @cmark.InlineCodeSpan::from_string(s)
+      guard cs.code() == s else { return false }
+      let md = render_code_span_markdown(cs)
+      let doc = @cmark.Doc::from_string(md, strict=true)
+      match doc.block {
+        Paragraph({ v: { inline: CodeSpan({ v: parsed, .. }), .. }, .. }) =>
+          parsed.code() == s
+        _ => false
+      }
+    },
+    count=300,
+    seed=20260535,
+  )
+}
+
+///|
+let fence_info_choices : Array[String] = ["", "moonbit", "js", "a`b", "~~~"]
+
+///|
+let fence_line_choices : Array[String] = [
+  "", "hello", "`", "``", "```", "````", "   ```", "  ````  ", "~~~", "~~~~", "  ~~~",
+  "a ``` b", "中文", "🚀",
+]
+
+///|
+#derive(Debug, Shrink)
+struct CodeBlockFenceInput {
+  info : String
+  lines : Array[String]
+}
+
+///|
+impl @quickcheck.Arbitrary for CodeBlockFenceInput with fn arbitrary(size, rs) {
+  let info_idx = rs
+    .next_uint(limit=fence_info_choices.length().reinterpret_as_uint())
+    .reinterpret_as_int()
+  let max_lines = if size < 1 { 1 } else if size > 8 { 8 } else { size }
+  let n = rs
+    .next_uint(limit=(max_lines + 1).reinterpret_as_uint())
+    .reinterpret_as_int()
+  let lines : Array[String] = []
+  let pool = fence_line_choices.length().reinterpret_as_uint()
+  for _ in 0..<n {
+    lines.push(
+      fence_line_choices[rs.next_uint(limit=pool).reinterpret_as_int()],
+    )
+  }
+  { info: fence_info_choices[info_idx], lines, }
+}
+
+///|
+test "quickcheck: CodeBlock::make_fence produces a fence that round-trips every code line" {
+  @quickcheck.check(
+    (input : CodeBlockFenceInput) => {
+      let info = input.info
+        .replace_all(old="\r", new="")
+        .replace_all(old="\n", new="")
+        .replace_all(old="\u{0000}", new="")
+      let lines = input.lines.map(line => {
+        line
+        .replace_all(old="\r", new="")
+        .replace_all(old="\n", new="")
+        .replace_all(old="\u{0000}", new="")
+      })
+      let info_string = if info.is_empty() {
+        None
+      } else {
+        Some(@cmark.Node::new(info))
+      }
+      let code = @cmark.Seq::from_array(
+        lines.map(line => @cmark.Node::new(line)),
+      )
+      let cb = @cmark.CodeBlock::new(info_string~, code)
+      let (ch, count) = cb.make_fence()
+      guard count >= 3 else { return false }
+      let fence = ch.to_string().repeat(count.to_int())
+      let sb = StringBuilder()
+      sb.write_string(fence)
+      sb.write_string(info)
+      sb.write_char('\n')
+      for line in lines {
+        sb.write_string(line)
+        sb.write_char('\n')
+      }
+      sb.write_string(fence)
+      let doc = @cmark.Doc::from_string(sb.to_string(), strict=true)
+      match doc.block {
+        CodeBlock({ v: parsed, .. }) => {
+          let got = parsed.code.iter().map(n => n.v).to_array()
+          got == lines
+        }
+        _ => false
+      }
+    },
+    count=300,
+    seed=20260536,
   )
 }
