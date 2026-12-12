@@ -1,6 +1,6 @@
 name = "moonbit-community/cmark"
 
-version = "0.4.19"
+version = "0.4.20"
 
 import {
   "moonbit-community/unicode@0.7.1",
