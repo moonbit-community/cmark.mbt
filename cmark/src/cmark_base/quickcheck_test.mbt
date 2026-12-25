@@ -65,7 +65,7 @@ fn build_line_spans(s : String) -> Array[@cmark_base.LineSpan] {
   let mut first = 0
   let mut i = 0
   while i < n {
-    let c = s.code_unit_at(i)
+    let c = s[i]
     if c == '\n' {
       spans.push({ pos: LinePos(line_num, first), first, last: i - 1, })
       line_num += 1
@@ -74,7 +74,7 @@ fn build_line_spans(s : String) -> Array[@cmark_base.LineSpan] {
     } else if c == '\r' {
       spans.push({ pos: LinePos(line_num, first), first, last: i - 1, })
       line_num += 1
-      i += if i + 1 < n && s.code_unit_at(i + 1) == '\n' { 2 } else { 1 }
+      i += if i + 1 < n && s[i + 1] == '\n' { 2 } else { 1 }
       first = i
     } else {
       i += 1

@@ -134,13 +134,13 @@ fn char_boundary_prefixes(s : String) -> Array[Int32] {
   let n = s.length()
   let mut i = 0
   while i < n {
-    let unit = s.code_unit_at(i).to_int()
+    let unit = s[i].to_int()
     // Advance across UTF-16 surrogate pairs so prefixes remain valid Unicode strings.
     let step = if unit >= 0xD800 &&
       unit <= 0xDBFF &&
       i + 1 < n &&
-      s.code_unit_at(i + 1).to_int() >= 0xDC00 &&
-      s.code_unit_at(i + 1).to_int() <= 0xDFFF {
+      s[i + 1].to_int() >= 0xDC00 &&
+      s[i + 1].to_int() <= 0xDFFF {
       2
     } else {
       1
