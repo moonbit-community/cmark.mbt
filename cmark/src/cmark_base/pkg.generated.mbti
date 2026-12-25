@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/cmark/cmark_base"
 
 import {
@@ -56,7 +56,8 @@ pub(all) enum FencedCodeBlockContinue {
   Close(Int32, Int32)
   Code
 }
-pub fn FencedCodeBlockContinue::new(String, fence~ : (Char, Int32), last~ : Int32, start~ : Int32) -> Self
+#alias(new, pending_deprecated)
+pub fn FencedCodeBlockContinue::FencedCodeBlockContinue(String, fence~ : (Char, Int32), last~ : Int32, start~ : Int32) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum HtmlBlockEndCond {
@@ -115,9 +116,10 @@ pub(all) struct Meta {
   loc : TextLoc
   extra : Error?
 }
+#alias(new, pending_deprecated)
+pub fn Meta::Meta(loc? : TextLoc) -> Self
 pub fn Meta::compare(Self, Self) -> Int32
 pub fn Meta::is_none(Self) -> Bool
-pub fn Meta::new(loc? : TextLoc) -> Self
 pub fn Meta::none() -> Self
 pub impl Eq for Meta
 

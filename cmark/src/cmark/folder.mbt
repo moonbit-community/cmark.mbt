@@ -73,7 +73,8 @@ pub fn[A] Folder::block_ext_none(
 }
 
 ///|
-pub fn[A] Folder::new(
+#alias(new, pending_deprecated="Use `Folder(...)` instead")
+pub fn[A] Folder::Folder(
   inline_ext_default~ : FoldFn[Inline, A] = Folder::inline_ext_none,
   block_ext_default~ : FoldFn[Block, A] = Folder::block_ext_none,
   inline~ : FolderFn[Inline, A] = Folder::none,

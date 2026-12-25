@@ -239,7 +239,8 @@ pub extend InlineAutolink with Eq::{not_equal, equal}
 pub extend InlineAutolink with @debug.Debug::{to_repr}
 
 ///|
-pub fn InlineAutolink::new(link : StringNode) -> InlineAutolink {
+#alias(new, pending_deprecated="Use `InlineAutolink(...)` instead")
+pub fn InlineAutolink::InlineAutolink(link : StringNode) -> InlineAutolink {
   let raw_link = "<{$link.raw}>"
   { is_email: !(@cmark_base.autolink_email(raw_link) is None), link, }
 }
@@ -263,7 +264,8 @@ pub extend InlineBreak with Eq::{not_equal, equal}
 pub extend InlineBreak with @debug.Debug::{to_repr}
 
 ///|
-pub fn InlineBreak::new(
+#alias(new, pending_deprecated="Use `InlineBreak(...)` instead")
+pub fn InlineBreak::InlineBreak(
   layout_before~ : BlanksNode = layout_empty,
   layout_after~ : BlanksNode = layout_empty,
   ty : InlineBreakType,
@@ -322,7 +324,8 @@ pub extend InlineCodeSpan with Eq::{not_equal, equal}
 pub extend InlineCodeSpan with @debug.Debug::{to_repr}
 
 ///|
-pub fn InlineCodeSpan::new(
+#alias(new, pending_deprecated="Use `InlineCodeSpan(...)` instead")
+pub fn InlineCodeSpan::InlineCodeSpan(
   backticks~ : Count,
   code_layout : Seq[Tight],
 ) -> InlineCodeSpan {
@@ -445,7 +448,8 @@ pub extend InlineEmphasis with Eq::{not_equal, equal}
 pub extend InlineEmphasis with @debug.Debug::{to_repr}
 
 ///|
-pub fn InlineEmphasis::new(
+#alias(new, pending_deprecated="Use `InlineEmphasis(...)` instead")
+pub fn InlineEmphasis::InlineEmphasis(
   delim~ : Char = '*',
   inline : Inline,
 ) -> InlineEmphasis {
@@ -522,7 +526,11 @@ pub extend ReferenceLayout with @json.FromJson::{from_json}
 pub extend ReferenceLayout with ToJson::{to_json}
 
 ///|
-pub fn InlineLink::new(text : Inline, reference : ReferenceKind) -> InlineLink {
+#alias(new, pending_deprecated="Use `InlineLink(...)` instead")
+pub fn InlineLink::InlineLink(
+  text : Inline,
+  reference : ReferenceKind,
+) -> InlineLink {
   { text, reference, }
 }
 

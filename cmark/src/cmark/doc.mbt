@@ -13,7 +13,8 @@ pub(all) struct Doc {
 pub extend Doc with @debug.Debug::{to_repr}
 
 ///|
-pub fn Doc::new(
+#alias(new, pending_deprecated="Use `Doc(...)` instead")
+pub fn Doc::Doc(
   nl~ : String = "\n",
   defs~ : LabelDefs = Map([]),
   block : Block,

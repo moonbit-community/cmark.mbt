@@ -85,7 +85,8 @@ pub fn[A] Mapper::block_ext_none(self : Mapper, _a : A) -> A? raise MapperError 
 }
 
 ///|
-pub fn Mapper::new(
+#alias(new, pending_deprecated="Use `Mapper(...)` instead")
+pub fn Mapper::Mapper(
   inline_ext_default~ : MapFn[Inline] = Mapper::inline_ext_none,
   block_ext_default~ : MapFn[Block] = Mapper::block_ext_none,
   inline~ : MapperFn[Inline] = Mapper::none,
