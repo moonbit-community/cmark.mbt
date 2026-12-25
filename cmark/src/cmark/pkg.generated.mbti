@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/cmark/cmark"
 
 import {
@@ -58,7 +58,8 @@ pub(all) struct BlockHeading {
   inline : Inline
   id : BlockHeadingId?
 }
-pub fn BlockHeading::new(id? : BlockHeadingId?, layout? : BlockHeadingLayout, level~ : Int32, Inline) -> Self
+#alias(new, pending_deprecated)
+pub fn BlockHeading::BlockHeading(id? : BlockHeadingId?, layout? : BlockHeadingLayout, level~ : Int32, Inline) -> Self
 
 #derive(@debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct BlockHeadingAtxLayout {
@@ -108,15 +109,17 @@ pub(all) struct BlockParagraph {
   inline : Inline
   trailing_blanks : String
 }
-pub fn BlockParagraph::new(leading_indent? : Int32, trailing_blanks? : String, Inline) -> Self
+#alias(new, pending_deprecated)
+pub fn BlockParagraph::BlockParagraph(leading_indent? : Int32, trailing_blanks? : String, Inline) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct BlockQuote {
   indent : Int32
   block : Block
 }
+#alias(new, pending_deprecated)
+pub fn BlockQuote::BlockQuote(indent? : Int32, Block) -> Self
 pub fn BlockQuote::map_block(Self, (Block) -> Block) -> Self
-pub fn BlockQuote::new(indent? : Int32, Block) -> Self
 pub fn BlockQuote::normalize_block(Self) -> Self
 
 #derive(@debug.Debug, @json.FromJson, @json.ToJson)
@@ -124,7 +127,8 @@ pub(all) struct BlockThematicBreak {
   indent : Int32
   layout : String
 }
-pub fn BlockThematicBreak::new(indent? : Int32, layout? : String) -> Self
+#alias(new, pending_deprecated)
+pub fn BlockThematicBreak::BlockThematicBreak(indent? : Int32, layout? : String) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct CodeBlock {
@@ -132,9 +136,10 @@ pub(all) struct CodeBlock {
   info_string : Node[String]?
   code : Seq[Node[String]]
 }
+#alias(new, pending_deprecated)
+pub fn CodeBlock::CodeBlock(layout? : CodeBlockLayout, info_string? : Node[String]?, Seq[Node[String]]) -> Self
 pub fn CodeBlock::language_of_info_string(String) -> (String, String)?
 pub fn CodeBlock::make_fence(Self) -> (Char, Int32)
-pub fn CodeBlock::new(layout? : CodeBlockLayout, info_string? : Node[String]?, Seq[Node[String]]) -> Self
 
 #derive(@debug.Debug)
 pub(all) struct CodeBlockFencedLayout {
@@ -156,9 +161,10 @@ pub(all) struct Doc {
   block : Block
   defs : Map[String, LabelDef]
 }
+#alias(new, pending_deprecated)
+pub fn Doc::Doc(nl? : String, defs? : Map[String, LabelDef], Block) -> Self
 pub fn Doc::empty() -> Self
 pub fn Doc::from_string(defs? : Map[String, LabelDef], resolver? : LabelResolverFn, nested_links? : Bool, heading_auto_ids? : Bool, layout? : Bool, locs? : Bool, file? : String, strict? : Bool, cjk_friendly? : Bool, math_delimiters? : MathDelimiters, String) -> Self
-pub fn Doc::new(nl? : String, defs? : Map[String, LabelDef], Block) -> Self
 
 pub(all) struct FoldFn[A, B]((Folder[B], B, A) -> B raise FolderError)
 
@@ -168,12 +174,13 @@ pub(all) struct Folder[A] {
   inline : FolderFn[Inline, A]
   block : FolderFn[Block, A]
 }
+#alias(new, pending_deprecated)
+pub fn[A] Folder::Folder(inline_ext_default? : FoldFn[Inline, A], block_ext_default? : FoldFn[Block, A], inline? : FolderFn[Inline, A], block? : FolderFn[Block, A]) -> Self[A]
 pub fn[A] Folder::block_ext_none(Self[A], A, Block) -> A raise FolderError
 pub fn[A] Folder::fold_block(Self[A], A, Block) -> A raise FolderError
 pub fn[A] Folder::fold_doc(Self[A], A, Doc) -> A raise FolderError
 pub fn[A] Folder::fold_inline(Self[A], A, Inline) -> A raise FolderError
 pub fn[A] Folder::inline_ext_none(Self[A], A, Inline) -> A raise FolderError
-pub fn[A] Folder::new(inline_ext_default? : FoldFn[Inline, A], block_ext_default? : FoldFn[Block, A], inline? : FolderFn[Inline, A], block? : FolderFn[Block, A]) -> Self[A]
 pub fn[A, B] Folder::none(Self[A], A, B) -> FolderResult[A]
 pub fn[A] Folder::ret(A) -> FolderResult[A]
 
@@ -193,8 +200,9 @@ pub(all) struct Footnote {
   defined_label : Label?
   block : Block
 }
+#alias(new, pending_deprecated)
+pub fn Footnote::Footnote(indent? : Int32, defined_label? : Label?, Label, Block) -> Self
 pub fn Footnote::map_block(Self, (Block) -> Block) -> Self
-pub fn Footnote::new(indent? : Int32, defined_label? : Label?, Label, Block) -> Self
 pub fn Footnote::normalize_block(Self) -> Self
 
 #derive(@debug.Debug)
@@ -227,7 +235,8 @@ pub(all) struct InlineAutolink {
   is_email : Bool
   link : Node[String]
 }
-pub fn InlineAutolink::new(Node[String]) -> Self
+#alias(new, pending_deprecated)
+pub fn InlineAutolink::InlineAutolink(Node[String]) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct InlineBreak {
@@ -235,7 +244,8 @@ pub(all) struct InlineBreak {
   ty : InlineBreakType
   layout_after : Node[String]
 }
-pub fn InlineBreak::new(layout_before? : Node[String], layout_after? : Node[String], InlineBreakType) -> Self
+#alias(new, pending_deprecated)
+pub fn InlineBreak::InlineBreak(layout_before? : Node[String], layout_after? : Node[String], InlineBreakType) -> Self
 
 #derive(Compare, Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum InlineBreakType {
@@ -248,24 +258,27 @@ pub(all) struct InlineCodeSpan {
   backticks : Int32
   code_layout : Seq[Tight]
 }
+#alias(new, pending_deprecated)
+pub fn InlineCodeSpan::InlineCodeSpan(backticks~ : Int32, Seq[Tight]) -> Self
 pub fn InlineCodeSpan::code(Self) -> String
 pub fn InlineCodeSpan::from_string(meta? : @cmark_base.Meta, String) -> Self
-pub fn InlineCodeSpan::new(backticks~ : Int32, Seq[Tight]) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct InlineEmphasis {
   delim : Char
   inline : Inline
 }
-pub fn InlineEmphasis::new(delim? : Char, Inline) -> Self
+#alias(new, pending_deprecated)
+pub fn InlineEmphasis::InlineEmphasis(delim? : Char, Inline) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct InlineLink {
   text : Inline
   reference : ReferenceKind
 }
+#alias(new, pending_deprecated)
+pub fn InlineLink::InlineLink(Inline, ReferenceKind) -> Self
 pub fn InlineLink::is_unsafe(String) -> Bool
-pub fn InlineLink::new(Inline, ReferenceKind) -> Self
 pub fn InlineLink::reference_definition(Self, Map[String, LabelDef]) -> LabelDef?
 pub fn InlineLink::referenced_label(Self) -> Label?
 
@@ -288,8 +301,9 @@ pub(all) struct Label {
   key : String
   text : Seq[Tight]
 }
+#alias(new, pending_deprecated)
+pub fn Label::Label(meta? : @cmark_base.Meta, key~ : String, Seq[Tight]) -> Self
 pub fn Label::compare(Self, Self) -> Int32
-pub fn Label::new(meta? : @cmark_base.Meta, key~ : String, Seq[Tight]) -> Self
 pub fn Label::text_loc(Self) -> @cmark_base.TextLoc
 pub impl Eq for Label
 
@@ -315,7 +329,8 @@ pub(all) struct LinkDefinition {
   dest : Node[String]?
   title : Seq[Tight]?
 }
-pub fn LinkDefinition::new(layout? : LinkDefinitionLayout, label? : Label?, defined_label? : Label?, dest? : Node[String]?, title? : Seq[Tight]?) -> Self
+#alias(new, pending_deprecated)
+pub fn LinkDefinition::LinkDefinition(layout? : LinkDefinitionLayout, label? : Label?, defined_label? : Label?, dest? : Node[String]?, title? : Seq[Tight]?) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct LinkDefinitionLayout {
@@ -343,8 +358,9 @@ pub(all) struct ListItem {
   block : Block
   ext_task_marker : Node[Char]?
 }
+#alias(new, pending_deprecated)
+pub fn ListItem::ListItem(before_marker? : Int32, marker? : Node[String], after_marker? : Int32, ext_task_marker~ : Node[Char]?, Block) -> Self
 pub fn ListItem::map_block(Self, (Block) -> Block) -> Self
-pub fn ListItem::new(before_marker? : Int32, marker? : Node[String], after_marker? : Int32, ext_task_marker~ : Node[Char]?, Block) -> Self
 pub fn ListItem::normalize_block(Self) -> Self
 
 pub(all) enum ListTaskStatus {
@@ -363,13 +379,14 @@ pub(all) struct Mapper {
   inline : MapperFn[Inline]
   block : MapperFn[Block]
 }
+#alias(new, pending_deprecated)
+pub fn Mapper::Mapper(inline_ext_default? : MapFn[Inline], block_ext_default? : MapFn[Block], inline? : MapperFn[Inline], block? : MapperFn[Block]) -> Self
 pub fn[A] Mapper::block_ext_none(Self, A) -> A? raise MapperError
 pub fn[A] Mapper::delete() -> MapperResult[A]
 pub fn[A] Mapper::inline_ext_none(Self, A) -> A? raise MapperError
 pub fn Mapper::map_block(Self, Block) -> Block?
 pub fn Mapper::map_doc(Self, Doc) -> Doc
 pub fn Mapper::map_inline(Self, Inline) -> Inline?
-pub fn Mapper::new(inline_ext_default? : MapFn[Inline], block_ext_default? : MapFn[Block], inline? : MapperFn[Inline], block? : MapperFn[Block]) -> Self
 pub fn[A] Mapper::none(Self, A) -> MapperResult[A]
 pub fn[A] Mapper::ret(A) -> MapperResult[A]
 
@@ -393,9 +410,10 @@ pub(all) struct Node[A] {
   v : A
   meta : @cmark_base.Meta
 }
+#alias(new, pending_deprecated)
+pub fn[A] Node::Node(A, meta? : @cmark_base.Meta) -> Self[A]
 pub fn Node::empty(meta? : @cmark_base.Meta) -> Self[String]
 pub fn[A, B] Node::map(Self[A], (A) -> B) -> Self[B]
-pub fn[A] Node::new(A, meta? : @cmark_base.Meta) -> Self[A]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ReferenceKind {
@@ -434,7 +452,8 @@ pub(all) struct Table {
   col_count : Int32
   rows : Seq[(Node[TableRow], String)]
 }
-pub fn Table::new(indent? : Int32, Seq[(Node[TableRow], String)]) -> Self
+#alias(new, pending_deprecated)
+pub fn Table::Table(indent? : Int32, Seq[(Node[TableRow], String)]) -> Self
 
 #derive(@debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) enum TableAlign {

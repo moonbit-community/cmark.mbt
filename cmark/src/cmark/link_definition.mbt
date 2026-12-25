@@ -23,7 +23,8 @@ pub extend LinkDefinition with Eq::{not_equal, equal}
 pub extend LinkDefinition with @debug.Debug::{to_repr}
 
 ///|
-pub fn LinkDefinition::new(
+#alias(new, pending_deprecated="Use `LinkDefinition(...)` instead")
+pub fn LinkDefinition::LinkDefinition(
   layout~ : LinkDefinitionLayout = LinkDefinitionLayout::default(),
   label~ : Label? = None,
   defined_label~ : Label? = None,

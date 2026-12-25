@@ -25,7 +25,8 @@ pub extend Label with @debug.Debug::{to_repr}
 pub type LabelKey = String
 
 ///|
-pub fn Label::new(
+#alias(new, pending_deprecated="Use `Label(...)` instead")
+pub fn Label::Label(
   meta~ : Meta = Meta::none(),
   key~ : String,
   text : Seq[Tight],

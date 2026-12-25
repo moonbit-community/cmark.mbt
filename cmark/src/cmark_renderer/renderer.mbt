@@ -10,7 +10,8 @@ pub(all) struct Renderer {
 }
 
 ///|
-pub fn Renderer::new(
+#alias(new, pending_deprecated="Use `Renderer(...)` instead")
+pub fn Renderer::Renderer(
   init_context~ : InitContextFn = fn(_c, _d) {  },
   inline~ : InlineFn = fn(_c, _i) { false },
   block~ : BlockFn = fn(_c, _b) { false },
@@ -44,7 +45,8 @@ pub(all) struct Context {
 }
 
 ///|
-pub fn Context::new(renderer : Renderer, b : StringBuilder) -> Context {
+#alias(new, pending_deprecated="Use `Context(...)` instead")
+pub fn Context::Context(renderer : Renderer, b : StringBuilder) -> Context {
   { renderer, state: None, b, doc: Doc::empty(), }
 }
 

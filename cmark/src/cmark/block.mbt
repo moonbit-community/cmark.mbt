@@ -123,7 +123,8 @@ pub(all) struct BlockQuote {
 pub extend BlockQuote with @debug.Debug::{to_repr}
 
 ///|
-pub fn BlockQuote::new(indent~ : Int32 = 0, block : Block) -> BlockQuote {
+#alias(new, pending_deprecated="Use `BlockQuote(...)` instead")
+pub fn BlockQuote::BlockQuote(indent~ : Int32 = 0, block : Block) -> BlockQuote {
   { indent, block, }
 }
 
@@ -186,7 +187,8 @@ pub fn CodeBlockFencedLayout::default() -> CodeBlockFencedLayout {
 }
 
 ///|
-pub fn CodeBlock::new(
+#alias(new, pending_deprecated="Use `CodeBlock(...)` instead")
+pub fn CodeBlock::CodeBlock(
   layout~ : CodeBlockLayout = Fenced(CodeBlockFencedLayout::default()),
   info_string~ : StringNode? = None,
   code : Seq[StringNode],
@@ -349,7 +351,8 @@ pub extend BlockHeadingId with @json.FromJson::{from_json}
 pub extend BlockHeadingId with ToJson::{to_json}
 
 ///|
-pub fn BlockHeading::new(
+#alias(new, pending_deprecated="Use `BlockHeading(...)` instead")
+pub fn BlockHeading::BlockHeading(
   id~ : BlockHeadingId? = None,
   layout~ : BlockHeadingLayout = Atx(BlockHeadingAtxLayout::default()),
   level~ : Int32,
@@ -387,7 +390,8 @@ pub extend ListItem with @debug.Debug::{to_repr}
 pub type ListItemBlock = ListItem
 
 ///|
-pub fn ListItem::new(
+#alias(new, pending_deprecated="Use `ListItem(...)` instead")
+pub fn ListItem::ListItem(
   before_marker~ : Indent = 0,
   marker~ : StringNode = layout_empty,
   after_marker~ : Indent = 1,
@@ -467,7 +471,8 @@ pub(all) struct BlockParagraph {
 pub extend BlockParagraph with @debug.Debug::{to_repr}
 
 ///|
-pub fn BlockParagraph::new(
+#alias(new, pending_deprecated="Use `BlockParagraph(...)` instead")
+pub fn BlockParagraph::BlockParagraph(
   leading_indent~ : Indent = 0,
   trailing_blanks~ : Blanks = "",
   inline : Inline,
@@ -499,7 +504,8 @@ pub extend BlockThematicBreak with @json.FromJson::{from_json}
 pub extend BlockThematicBreak with ToJson::{to_json}
 
 ///|
-pub fn BlockThematicBreak::new(
+#alias(new, pending_deprecated="Use `BlockThematicBreak(...)` instead")
+pub fn BlockThematicBreak::BlockThematicBreak(
   indent~ : Indent = 0,
   layout~ : String = "---",
 ) -> BlockThematicBreak {
@@ -523,7 +529,8 @@ pub(all) struct Footnote {
 pub extend Footnote with @debug.Debug::{to_repr}
 
 ///|
-pub fn Footnote::new(
+#alias(new, pending_deprecated="Use `Footnote(...)` instead")
+pub fn Footnote::Footnote(
   indent~ : Indent = 0,
   defined_label? : Label?,
   label : Label,
@@ -628,7 +635,8 @@ pub extend TableCellLayout with Eq::{not_equal, equal}
 pub extend TableCellLayout with Compare::{lt, le, ge, compare, gt}
 
 ///|
-pub fn Table::new(
+#alias(new, pending_deprecated="Use `Table(...)` instead")
+pub fn Table::Table(
   indent~ : Indent = 0,
   rows : Seq[(Node[TableRow], Blanks)],
 ) -> Table {

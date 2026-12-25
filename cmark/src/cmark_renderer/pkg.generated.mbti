@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/cmark/cmark_renderer"
 
 import {
@@ -25,12 +25,13 @@ pub(all) struct Context {
   b : StringBuilder
   mut doc : @cmark.Doc
 }
+#alias(new, pending_deprecated)
+pub fn Context::Context(Renderer, StringBuilder) -> Self
 pub fn Context::block(Self, @cmark.Block) -> Unit raise
 pub fn Context::char(Self, Char) -> Unit
 pub fn Context::doc(Self, @cmark.Doc) -> Unit raise
 pub fn Context::init(Self, @cmark.Doc) -> Unit
 pub fn Context::inline(Self, @cmark.Inline) -> Unit raise
-pub fn Context::new(Renderer, StringBuilder) -> Self
 pub fn Context::string(Self, String) -> Unit
 
 pub(all) struct DocFn((Context, @cmark.Doc) -> Bool raise)
@@ -45,10 +46,11 @@ pub(all) struct Renderer {
   block : BlockFn
   doc : DocFn
 }
+#alias(new, pending_deprecated)
+pub fn Renderer::Renderer(init_context? : InitContextFn, inline? : InlineFn, block? : BlockFn, doc? : DocFn) -> Self
 pub fn Renderer::buffer_add_doc(Self, StringBuilder, @cmark.Doc) -> Unit raise
 pub fn Renderer::compose(Self, Self) -> Self
 pub fn Renderer::doc_to_string(Self, @cmark.Doc) -> String raise
-pub fn Renderer::new(init_context? : InitContextFn, inline? : InlineFn, block? : BlockFn, doc? : DocFn) -> Self
 
 // Type aliases
 

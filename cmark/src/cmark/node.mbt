@@ -16,7 +16,8 @@ pub extend Node with Eq::{not_equal, equal}
 pub extend Node with @debug.Debug::{to_repr}
 
 ///|
-pub fn[A] Node::new(v : A, meta~ : Meta = Meta::none()) -> Node[A] {
+#alias(new, pending_deprecated="Use `Node(...)` instead")
+pub fn[A] Node::Node(v : A, meta~ : Meta = Meta::none()) -> Node[A] {
   { v, meta, }
 }
 

@@ -293,7 +293,8 @@ pub extend FencedCodeBlockContinue with @debug.Debug::{to_repr}
 /// whether the fence code continues or closes in the the range
 /// [start;last] given the opening `open` which indicates the
 /// indent, fence char and number of fence chars.
-pub fn FencedCodeBlockContinue::new(
+#alias(new, pending_deprecated="Use `FencedCodeBlockContinue(...)` instead")
+pub fn FencedCodeBlockContinue::FencedCodeBlockContinue(
   s : String,
   fence~ : (Char, Int32),
   last~ : CharCodePos,

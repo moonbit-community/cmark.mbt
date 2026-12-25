@@ -18,7 +18,8 @@ type MetaId = Int32
 let curr_id : Ref[MetaId] = Ref(0)
 
 ///|
-pub fn Meta::new(loc~ : TextLoc = text_loc_none) -> Meta {
+#alias(new, pending_deprecated="Use `Meta(...)` instead")
+pub fn Meta::Meta(loc~ : TextLoc = text_loc_none) -> Meta {
   let res = { loc, id: curr_id.val, extra: None, }
   curr_id.val += 1
   res
