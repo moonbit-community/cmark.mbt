@@ -67,7 +67,7 @@ fn Parser::line_may_have_display_math(
   opening~ : Bool,
 ) -> Bool {
   guard self.exts else { return false }
-  let text = self.i.clamped_view(start=line.first, end=line.last + 1)
+  let text = self.i[line.first:line.last + 1]
   (self.dollar_math_enabled() && text.contains("$$")) ||
   (
     self.latex_math_enabled() &&

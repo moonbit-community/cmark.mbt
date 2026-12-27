@@ -655,10 +655,10 @@ test "quickcheck: malformed and complex GFM tables parse and render cleanly" {
       let mut close_t = 0
       let mut i = 0
       while i < html.length() {
-        if html.clamped_view(start=i).has_prefix("<table") {
+        if html[i:].has_prefix("<table") {
           open_t += 1
         }
-        if html.clamped_view(start=i).has_prefix("</table>") {
+        if html[i:].has_prefix("</table>") {
           close_t += 1
         }
         i += 1
@@ -908,7 +908,7 @@ test "quickcheck: every rendered footnote link has a matching rendered footnote 
       let n = html.length()
       let mut i = 0
       while i < n {
-        if html.clamped_view(start=i).has_prefix("href=\"#fn-") {
+        if html[i:].has_prefix("href=\"#fn-") {
           let id_start = i + 7 // points to "fn-..."
           let mut j = id_start
           while j < n && html[j] != '"' {
@@ -1031,7 +1031,7 @@ fn count_substr(haystack : String, needle : String) -> Int32 {
   let n = haystack.length()
   let m = needle.length()
   while i + m <= n {
-    if haystack.clamped_view(start=i).has_prefix(needle) {
+    if haystack[i:].has_prefix(needle) {
       count += 1
       i += m
     } else {
