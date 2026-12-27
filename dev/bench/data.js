@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798190605134,
+  "lastUpdate": 1798370230583,
   "repoUrl": "https://github.com/moonbit-community/cmark.mbt",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -17640,6 +17640,78 @@ window.BENCHMARK_DATA = {
             "value": 0.5771722773227899,
             "unit": "ops/sec",
             "extra": "5 samples; std dev 0.2414996992241455%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "bobzhang1988@gmail.com",
+            "name": "Hongbo Zhang",
+            "username": "bobzhang"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "40ea1b0c8ba900621162fa3677970624930b7b79",
+          "message": "refactor: simplify s.clamped_view(...) to slice syntax s[...] (#214)",
+          "timestamp": "2026-12-27T19:15:03+08:00",
+          "tree_id": "a6a20b623a14098332d82f35a101b8496ff51a04",
+          "url": "https://github.com/moonbit-community/cmark.mbt/commit/40ea1b0c8ba900621162fa3677970624930b7b79"
+        },
+        "date": 1798370230167,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "cmarkJS(spec * 100)",
+            "value": 0.8171962669822207,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 9.87542222800089%"
+          },
+          {
+            "name": "cmarkJS(spec * 200)",
+            "value": 0.42659879448994703,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 9.037389978273547%"
+          },
+          {
+            "name": "cmarkWASM1(spec * 100)",
+            "value": 0.7462873464025627,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 1.5803901342394764%"
+          },
+          {
+            "name": "cmarkWASM1(spec * 200)",
+            "value": 0.3773268431413613,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 1.732662982587804%"
+          },
+          {
+            "name": "cmarkWASM(spec * 100)",
+            "value": 1.1294064008365252,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 3.858565022893859%"
+          },
+          {
+            "name": "cmarkWASM(spec * 200)",
+            "value": 0.5405965027164674,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 1.4011193402910056%"
+          },
+          {
+            "name": "cmarkNative(spec * 100)",
+            "value": 1.5236184833881699,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 0.3496095933797416%"
+          },
+          {
+            "name": "cmarkNative(spec * 200)",
+            "value": 0.7453840747022956,
+            "unit": "ops/sec",
+            "extra": "5 samples; std dev 0.575300309689972%"
           }
         ]
       }
