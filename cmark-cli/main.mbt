@@ -101,7 +101,7 @@ fn render_input(input : String, options : Options) -> String raise {
 }
 
 ///|
-async fn main {
+fn main {
   let matches = command().parse()
   let options = options_from_matches(matches)
   for path in input_paths(matches) {
